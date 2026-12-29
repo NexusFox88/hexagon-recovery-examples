@@ -62,7 +62,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22.19.0"
-      - run: python -m pip install -r requirements-record.txt
+      - uses: actions/checkout@v4
+        with:
+          repository: saasagelabs/twring
+          ref: 9298cade1d3637a2ca5f681dbf0ec86783afbd8e
+          path: twring
+          persist-credentials: false
+      - run: python -m pip install -r requirements-record.txt -r voice/requirements.txt
+      - name: Test a turn with the upstream Twring reader
+        run: |
+          npm ci --prefix voice/reader --ignore-scripts --no-audit --no-fund
+          mkdir -p voice/reader/node_modules/@twring
+          ln -s "$PWD/twring/packages/contracts" voice/reader/node_modules/@twring/contracts
+          ln -s "$PWD/voice/reader/node_modules" twring/node_modules
+          python -m unittest discover -s voice -v
+          python voice/wire_test.py twring
       - run: npm ci --no-audit --no-fund
         working-directory: plane
       - name: Interrupt the reader and reopen the same job
@@ -91,3 +105,4 @@ jobs:
           cd ..
           python gate.py --record
           python prompt_check.py --record
+          python voice/wire_test.py twring --record

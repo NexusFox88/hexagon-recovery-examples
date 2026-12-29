@@ -42,6 +42,10 @@ The second command records the recovery check. The third runs a separate offline
 
 The recorded examples send structural event names to your local control plane. They keep prompts, tool results and benchmark reports out of those events. Each invocation creates a fresh job. A disconnected reader and a crashed worker are different experiments. This one stops the reader only.
 
+## If a caller hangs up during a tool call
+
+The [Twring and LangGraph example](voice/) exercises the opposite case. The voice protocol treats the closed request as a stop signal. Hold a lookup open, interrupt it with Twring’s TypeScript client, then ask a second question on the same call. The second turn should finish. The optional Hexagon recorder checks the two receipts independently.
+
 ## Reproduce in CI
 
 The default [workflow](https://github.com/NexusFox88/hexagon-recovery-examples/actions/workflows/recovery.yml) runs the passing implementation and the reader tests. A manual run with `scenario=race` deliberately fails the offline job at the release check. No API keys or cloud sandbox accounts are needed.
