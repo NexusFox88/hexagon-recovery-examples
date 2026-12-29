@@ -1,0 +1,93 @@
+name: Recovery
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        type: choice
+        description: The race scenario deliberately fails the release check
+        options: [safe, race]
+        default: safe
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest -v test_gate
+      - run: python gate.py --scenario "$SCENARIO"
+        env:
+          SCENARIO: ${{ inputs.scenario || 'safe' }}
+
+  reader:
+    if: inputs.scenario != 'race'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: hexagon_test
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d hexagon_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: NexusFox88/Hexagon
+          ref: cd55670c9b6e4aa2bf4ba8f0f9514100a8ff27e7
+          path: plane
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.19.0"
+      - run: python -m pip install -r requirements-record.txt
+      - run: npm ci --no-audit --no-fund
+        working-directory: plane
+      - name: Interrupt the reader and reopen the same job
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:5432/hexagon_test
+          HOST: 127.0.0.1
+          PREVIEW_HOST: 127.0.0.1
+          PORT: "0"
+          PREVIEW_PORT: "0"
+        run: |
+          set -eu
+          umask 077
+          export HEXAGON_DATA_DIR="$(mktemp -d)"
+          export HEXAGON_LOCAL_DISCOVERY_FILE="$HEXAGON_DATA_DIR/descriptor.json"
+          cd plane
+          node --import tsx tooling/migrate.ts
+          node --import tsx apps/control-plane/main.ts >"$HEXAGON_DATA_DIR/plane.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 120); do
+            if test -s "$HEXAGON_DATA_DIR/connection.json"; then break; fi
+            kill -0 "$pid"
+            sleep 0.25
+          done
+          test -s "$HEXAGON_DATA_DIR/connection.json"
+          cd ..
+          python gate.py --record
+          python prompt_check.py --record

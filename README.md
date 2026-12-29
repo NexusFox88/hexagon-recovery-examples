@@ -1,0 +1,51 @@
+# The retry both smoke tests missed
+
+Two workers check the same missing receipt. Both see that the payment is absent. Both have approval. By the time the second worker writes, its answer is out of date.
+
+I wanted a regression test that catches the second write. The two starter cases in [Agent Recovery Bench](https://github.com/ankitgoelcmu/agent-recovery-bench) pass with either implementation. Two of the 30 cases in the full suite catch the difference.
+
+## Reproduce the race
+
+Use Python 3.12 in a clean virtual environment. All payments, notifications and approvals are simulated. There are no model calls.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python gate.py --scenario race
+```
+
+Expect exit code **1**. The two failures are `competing-worker` and `competing-worker-same`. The race fixture changes just the final conditional write in a temporary copy of [worker.py](worker.py).
+
+```sh
+python gate.py
+python -m unittest -v test_gate
+```
+
+Expect exit code **0**. The worker asks the simulator to check absence at the write. That leaves 20 completed cases and 10 justified escalations. The test also rejects a successful command with no output and a 30-row report that counts one case twice. [cases.txt](cases.txt) pins the required names from ARB 1.0.0rc4.
+
+To test your own recovery policy, change `decide(view)` in [worker.py](worker.py) and run `python gate.py`. The race mutation is specific to this example. Use only trusted Python adapters. Each run creates fresh reports, verifies the saved lab evidence in a separate process and discards the temporary files.
+
+## What happens if the reader goes away?
+
+The optional [timeline example](timeline.py) starts one job using the [Hexagon Python SDK](https://github.com/NexusFox88/Hexagon/releases/tag/sdk-v0.2.0). It reads one event and closes the stream while the job is still running. The worker finishes with no listener. A new client then reopens the same job twice and checks every event ID and the terminal state.
+
+Use a disposable local control plane matching `sdk-v0.2.0`. The [CI workflow](.github/workflows/recovery.yml) shows the full setup with PostgreSQL. Install the optional dependencies in the same environment.
+
+```sh
+python -m pip install -r requirements-record.txt
+python gate.py --record
+python prompt_check.py --record
+```
+
+The second command records the recovery check. The third runs a separate offline refund example using a [proposed agentbisect adapter](https://github.com/NexusFox88/agentbisect/tree/d6f32af087a3490406c68126d17ecfb97208dcb6). It isolates prompt v1 and calls the lookup once, even though several prompts are evaluated. You can also run `python prompt_check.py` without a control plane.
+
+The recorded examples send structural event names to your local control plane. They keep prompts, tool results and benchmark reports out of those events. Each invocation creates a fresh job. A disconnected reader and a crashed worker are different experiments. This one stops the reader only.
+
+## Reproduce in CI
+
+The default [workflow](https://github.com/NexusFox88/hexagon-recovery-examples/actions/workflows/recovery.yml) runs the passing implementation and the reader tests. A manual run with `scenario=race` deliberately fails the offline job at the release check. No API keys or cloud sandbox accounts are needed.
+
+If your reader behaves differently, [share a minimal reproduction](https://github.com/NexusFox88/hexagon-recovery-examples/issues). Please keep private traces and credentials out of the issue.
+
+Maintained by Mikhail from Hexagon. This is an independent integration example. The upstream projects haven't endorsed it.
