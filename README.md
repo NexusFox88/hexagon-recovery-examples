@@ -4,6 +4,16 @@ Two workers check the same missing receipt. Both see that the payment is absent.
 
 I wanted a regression test that catches the second write. The two starter cases in [Agent Recovery Bench](https://github.com/ankitgoelcmu/agent-recovery-bench) pass with either implementation. Two of the 30 cases in the full suite catch the difference.
 
+## Try it from GitHub
+
+[See a run that caught the duplicate](https://github.com/NexusFox88/hexagon-recovery-examples/actions/runs/52502697510) or [inspect a passing run with the voice client](https://github.com/NexusFox88/hexagon-recovery-examples/actions/runs/52529956750).
+
+To run it yourself without a local install, [fork this repo](https://github.com/NexusFox88/hexagon-recovery-examples/fork). Review the [workflow](.github/workflows/recovery.yml) and enable Actions in your fork if needed. Open **Actions → Recovery → Run workflow**, leave the scenario on `safe` and run it on `main`. No secrets or model accounts are required.
+
+In the **reader** job, look for the two lines that start with `Reopened the same run twice`. Each should show five ordered events. In the voice check, the interrupted turn ends in `run.cancelled` and the next one in `run.completed`. Choose `race` on a second run to see the two duplicate writes fail the check.
+
+[Share the first difference you saw](https://github.com/NexusFox88/hexagon-recovery-examples/issues/new?template=replay.md). A single line about where the result changed helps. Keep private logs out of the issue.
+
 ## Reproduce the race
 
 Use Python 3.12 in a clean virtual environment. All payments, notifications and approvals are simulated. There are no model calls.
