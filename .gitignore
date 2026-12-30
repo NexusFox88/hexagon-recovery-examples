@@ -5,3 +5,7 @@ plane/
 .ruff_cache/
 node_modules/
 twring/
+
+octo-src/
+gateway-src/
+spiral-src/

@@ -1,0 +1,141 @@
+name: Recovery trials
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/trials.yml'
+      - 'agent37/**'
+      - 'octo/**'
+      - 'spiral/project.py'
+      - 'spiral/run_bridge.rs'
+      - 'requirements-sdk.txt'
+  workflow_dispatch:
+    inputs:
+      trial:
+        description: Choose the source
+        required: true
+        type: choice
+        options: [spiral, octo, agent37, all]
+        default: spiral
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: "${{ matrix.trial }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        trial: ${{ fromJSON((!inputs.trial || inputs.trial == 'all') && '["spiral","octo","agent37"]' || format('["{0}"]', inputs.trial)) }}
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: recovery
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d recovery"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: NexusFox88/Hexagon
+          ref: cd55670c9b6e4aa2bf4ba8f0f9514100a8ff27e7
+          path: plane
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: python -m pip install -r requirements-sdk.txt
+      - run: npm ci --no-audit --no-fund
+        working-directory: plane
+
+      - uses: actions/checkout@v4
+        if: matrix.trial == 'spiral'
+        with:
+          repository: masoudghanbarii/spiral
+          ref: b8c8d006ef8ef132594e7dd53d95f9576bafe2ea
+          path: spiral-src
+          sparse-checkout: rust
+          persist-credentials: false
+      - name: Build the Spiral runner and read-only adapter
+        if: matrix.trial == 'spiral'
+        working-directory: spiral-src/rust
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: |
+          mkdir -p crates/spiral-exec/examples
+          cp ../../spiral/run_bridge.rs crates/spiral-exec/examples/
+          cargo build --locked -p spiral-exec --example run_bridge
+
+      - uses: actions/checkout@v4
+        if: matrix.trial == 'octo'
+        with:
+          repository: juancavallotti/octo
+          ref: 8506a8a094335f6742d0879a5ca940cbfb7461de
+          path: octo-src
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        if: matrix.trial == 'octo'
+        with:
+          go-version: "1.27.5"
+          cache-dependency-path: octo-src/go.sum
+      - name: Prepare Chromium and compile the connector
+        if: matrix.trial == 'octo'
+        run: |
+          python -m pip install playwright==1.61.0
+          python -m playwright install --with-deps chromium --only-shell
+          cd octo-src
+          go test -mod=readonly -race -run '^TestSSEMaxDurationClosesTheStream$' ./runtime/connectors/http
+
+      - uses: actions/checkout@v4
+        if: matrix.trial == 'agent37'
+        with:
+          repository: agent37-platform/gateway
+          ref: 13a448ba41f07b9014c6231a76e981bdb6e3a8f3
+          path: gateway-src
+          sparse-checkout: server
+          persist-credentials: false
+
+      - name: Run against a fresh local control plane
+        env:
+          TRIAL: ${{ matrix.trial }}
+          DATABASE_URL: postgresql://postgres@127.0.0.1:5432/recovery
+          HOST: 127.0.0.1
+          PREVIEW_HOST: 127.0.0.1
+          PORT: "0"
+          PREVIEW_PORT: "0"
+        run: |
+          set -eu
+          umask 077
+          export HEXAGON_DATA_DIR="$(mktemp -d)"
+          export HEXAGON_LOCAL_DISCOVERY_FILE="$HEXAGON_DATA_DIR/descriptor.json"
+          cd plane
+          node --import tsx tooling/migrate.ts
+          node --import tsx apps/control-plane/main.ts >"$HEXAGON_DATA_DIR/plane.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 120); do
+            if test -s "$HEXAGON_DATA_DIR/connection.json"; then break; fi
+            kill -0 "$pid"
+            sleep 0.25
+          done
+          test -s "$HEXAGON_DATA_DIR/connection.json"
+          cd ..
+          case "$TRIAL" in
+            spiral) python spiral/project.py spiral-src/rust/target/debug/examples/run_bridge ;;
+            octo) python octo/tabs.py octo-src ;;
+            agent37) python agent37/history.py gateway-src plane/node_modules/tsx/dist/loader.mjs ;;
+            *) exit 1 ;;
+          esac
