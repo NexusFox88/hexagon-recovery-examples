@@ -36,6 +36,19 @@ An empty lookup stays unknown. A different board cannot find this job.
 A changed input digest or runtime epoch cannot claim it. Only the test outcome
 goes into the progress event. Commands and logs stay in the scratch checkout.
 
-These are fixed test grants in a private child process. This exercise covers a
-lost reply and a change of worker. It doesn't authenticate remote callers, take
-a live board lease, dispatch a cloud job or approve a task.
+## What the board saved
+
+The [board test](board.rs) runs against a separate PostgreSQL 18 scratch board.
+The first coordinator admits a task. Its adapter gets a real Hexagon receipt,
+then reports lost contact. The board must remember an unknown attempt with a
+sent operation and no resource ID.
+
+A second coordinator takes a new lease. Its adapter has to find the original
+run by key. The board must now hold that run ID and clear the pending operation.
+The dispatch state is `Starting`. The receipt says nothing about task completion.
+
+The [test script](board.sh) adds this one test to a disposable checkout to
+reuse Symphony's own task and database fixtures. The SDK and the test adapter
+live here. The worker calls use trusted test grants over private pipes.
+Neither exercise authenticates remote callers, dispatches cloud work or
+approves a task on a live board.

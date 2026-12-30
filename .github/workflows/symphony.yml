@@ -44,6 +44,13 @@ jobs:
           ref: bd445fa6f4e3f927e8eea2c01a22c00d5aa05179
           path: upstream
           persist-credentials: false
+      - name: Set up the board's PostgreSQL 18
+        run: |
+          if ! test -x /usr/lib/postgresql/18/bin/postgres; then
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install --no-install-recommends -y postgresql-18
+          fi
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
       - name: Build Symphony's recorder and check the adapter example
         working-directory: upstream
         env:
@@ -71,6 +78,7 @@ jobs:
           PREVIEW_PORT: "0"
         run: |
           set -euo pipefail
+          export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
           umask 077
           export HEXAGON_DATA_DIR="$(mktemp -d)"
           export HEXAGON_LOCAL_DISCOVERY_FILE="$HEXAGON_DATA_DIR/descriptor.json"
@@ -87,3 +95,4 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           node symphony/check.mjs upstream/.target/debug | tee -a "$GITHUB_STEP_SUMMARY"
+          bash symphony/board.sh
