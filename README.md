@@ -10,7 +10,13 @@ What can a reader recover after it loses the connection? These tests use a local
 | [Octo](octo/) | Two tabs close at different offsets. The worker finishes with both tabs closed. |
 | [Agent37](agent37/) | The late subscriber stops at frame 100,000. Can it still recover the last 20,002 frames? |
 
-[Inspect the Linux results](https://github.com/NexusFox88/hexagon-recovery-examples/actions/runs/52673401583) or [fork this repo](https://github.com/NexusFox88/hexagon-recovery-examples/fork). In your fork, open **Actions**, enable workflows if prompted, choose **Recovery trials** and click **Run workflow** on `main`. Pick `spiral`, `octo`, `agent37` or `all`. No secrets or sandbox account needed. The jobs use disposable data.
+[Inspect the Linux results](https://github.com/NexusFox88/hexagon-recovery-examples/actions/runs/52673401583) or [fork this repo](https://github.com/NexusFox88/hexagon-recovery-examples/fork). In your fork, open **Actions**, enable workflows if prompted, then choose a workflow and click **Run workflow** on `main`:
+
+- **Expense replay** compares a bot's claim with the two SQLite outcomes in agentest.
+- **Adapter replay** checks the saved shop report and the denied parcel redirect.
+- **Recovery trials** lets you pick `spiral`, `octo`, `agent37` or `all`.
+
+No secrets or sandbox account needed. The jobs use disposable data.
 
 For local runs, start a [local Hexagon control plane](https://docs.hexagon.autos/en/start/local) in an isolated workspace. Use a Python 3.12 virtual environment in this repo and run `python -m pip install -r requirements-sdk.txt`. Each guide below starts at the repo root. The examples write test history to the selected local workspace.
 
