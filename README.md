@@ -1,9 +1,10 @@
 # Agent recovery examples
 
-What can a reader recover after it loses the connection? These tests use a local Hexagon control plane, PostgreSQL and the Python SDK. Each one runs against a pinned upstream checkout. They make no model calls.
+What can a reader recover after it loses the connection? These tests use a local Hexagon control plane, PostgreSQL and the Python or Node SDK. Each one runs against a pinned upstream checkout. They make no model calls.
 
 | Start here | What to watch for |
 | --- | --- |
+| [Symphony](symphony/) | A worker loses its start receipt. Can another find the same job without a second POST? |
 | [Amber and AURA](adapters/) | A second process reopens an order report and a denied parcel redirect. |
 | [Expense bot](expenses/) | The bot says it paid a claim. Test that statement against SQLite, then compare both runs in agentest. |
 | [Spiral](spiral/) | The start and finish land in different traces. Read a run twice and check that the second import adds nothing. |

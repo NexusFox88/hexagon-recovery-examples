@@ -1,0 +1,89 @@
+name: Symphony lost start
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/symphony.yml'
+      - 'symphony/**'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: recovery
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d recovery"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/Hexagon
+          ref: cd55670c9b6e4aa2bf4ba8f0f9514100a8ff27e7
+          path: plane
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/symphony
+          ref: bd445fa6f4e3f927e8eea2c01a22c00d5aa05179
+          path: upstream
+          persist-credentials: false
+      - name: Build Symphony's recorder and check the adapter example
+        working-directory: upstream
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+          CARGO_INCREMENTAL: "0"
+        run: |
+          tools/cargo.sh build --locked -p symphony-board --bin tasks
+          export TASKS_RECORDER="$PWD/.target/debug/tasks"
+          export SYMPHONY_MACHINE_DIR="$(mktemp -d)" TASKS_WORK="$(mktemp -d)" SYMPHONY_RUNS="$(mktemp -d)"
+          tools/cargo.sh test --locked -p symphony-plugin
+          tools/cargo.sh build --locked -p symphony-plugin --example lost_start
+      - run: npm ci --no-audit --no-fund
+        working-directory: plane
+      - name: Install the released Node SDK
+        run: |
+          curl -fsSL --retry 2 https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.2.0/hexagon-agent-sdk-0.2.0.tgz -o sdk.tgz
+          echo "e822750189ba07f865d40ac23b46ee29987a9d261a577d2ba6769cef2ee6bdee  sdk.tgz" | sha256sum -c
+          npm install --ignore-scripts --no-audit --no-fund --prefix symphony "$PWD/sdk.tgz"
+      - name: Run against a fresh local control plane
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:5432/recovery
+          HOST: 127.0.0.1
+          PREVIEW_HOST: 127.0.0.1
+          PORT: "0"
+          PREVIEW_PORT: "0"
+        run: |
+          set -euo pipefail
+          umask 077
+          export HEXAGON_DATA_DIR="$(mktemp -d)"
+          export HEXAGON_LOCAL_DISCOVERY_FILE="$HEXAGON_DATA_DIR/descriptor.json"
+          cd plane
+          node --import tsx tooling/migrate.ts
+          node --import tsx apps/control-plane/main.ts >"$HEXAGON_DATA_DIR/plane.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 120); do
+            if test -s "$HEXAGON_DATA_DIR/connection.json"; then break; fi
+            kill -0 "$pid"
+            sleep 0.25
+          done
+          test -s "$HEXAGON_DATA_DIR/connection.json"
+          cd ..
+          node symphony/check.mjs upstream/.target/debug | tee -a "$GITHUB_STEP_SUMMARY"
