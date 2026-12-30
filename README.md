@@ -1,4 +1,20 @@
-# The retry both smoke tests missed
+# Agent recovery examples
+
+What can a reader recover after it loses the connection? These tests use a local Hexagon control plane, PostgreSQL and the Python SDK. Each one runs against a pinned upstream checkout. They make no model calls.
+
+| Start here | What to watch for |
+| --- | --- |
+| [Spiral](spiral/) | The start and finish land in different traces. Read a run twice and check that the second import adds nothing. |
+| [Octo](octo/) | Two tabs close at different offsets. The worker finishes with both tabs closed. |
+| [Agent37](agent37/) | The late subscriber stops at frame 100,000. Can it still recover the last 20,002 frames? |
+
+[Inspect the Linux results](https://github.com/NexusFox88/hexagon-recovery-examples/actions/runs/52673401583) or [fork this repo](https://github.com/NexusFox88/hexagon-recovery-examples/fork). In your fork, open **Actions**, enable workflows if prompted, choose **Recovery trials** and click **Run workflow** on `main`. Pick `spiral`, `octo`, `agent37` or `all`. No secrets or sandbox account needed. The jobs use disposable data.
+
+For local runs, start a [local Hexagon control plane](https://docs.hexagon.autos/en/start/local) in an isolated workspace. Use a Python 3.12 virtual environment in this repo and run `python -m pip install -r requirements-sdk.txt`. Each guide below starts at the repo root. The examples write test history to the selected local workspace.
+
+[Report a result](https://github.com/NexusFox88/hexagon-recovery-examples/issues/new?template=replay.md) if a step fails or you tried your own integration. The first unexpected event number or status is enough. Keep traces and private identifiers local.
+
+## The retry both smoke tests missed
 
 Two workers check the same missing receipt. Both see that the payment is absent. Both have approval. By the time the second worker writes, its answer is out of date.
 

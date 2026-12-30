@@ -1,4 +1,40 @@
-# One reader stays online while the other reconnects
+# Recover a run from Spiral's own traces
+
+I first read the item trace alone. Both checks still looked active after the worker had exited. On [this revision](https://github.com/masoudghanbarii/spiral/tree/b8c8d006ef8ef132594e7dd53d95f9576bafe2ea), `run_one` writes the start to the item and the finish to `_fleet`. [The reader](run_bridge.rs) checks the run number, time and ownership epoch before calling Spiral's `with_finish`. It refuses to guess when two items claim the same run number.
+
+[See the Linux run](https://github.com/NexusFox88/hexagon-recovery-examples/actions/runs/52673401583/job/163009846830) or [choose the Spiral trial](../README.md#agent-recovery-examples) in a fork. The worker checks a file with Python. Spiral runs the task and writes the spans. The GitHub client is a test double.
+
+## Run both outcomes
+
+Follow the [local setup](../README.md#agent-recovery-examples). With Rust and Cargo installed, build the reader in a disposable checkout.
+
+```sh
+git clone --no-checkout https://github.com/masoudghanbarii/spiral.git spiral-src
+git -C spiral-src checkout --detach b8c8d006ef8ef132594e7dd53d95f9576bafe2ea
+mkdir -p spiral-src/rust/crates/spiral-exec/examples
+cp spiral/run_bridge.rs spiral-src/rust/crates/spiral-exec/examples/
+(cd spiral-src/rust && CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked -p spiral-exec --example run_bridge)
+binary=spiral-src/rust/target/debug/examples/run_bridge
+python spiral/project.py "$binary"
+```
+
+A reader leaves after the second Hexagon event. The worker finishes, then [project.py](project.py) imports the final snapshot twice. A fresh reader and the returning reader must agree. Our pass case produced five spans and `run.completed`. The failed check produced six and `run.failed`. The second import added zero events.
+
+## Try a run you own
+
+Use a private, consistent copy of the Spiral home including both trace locations. Start with a read-only check. Replace the path, item and run number below. This step needs the Python package and compiled reader only.
+
+```sh
+python spiral/project.py "$binary" --source /path/to/copy 'owner/repo#123' 7
+```
+
+Compare the printed span count and outcome with Spiral. To write to your isolated local Hexagon workspace, repeat that command with `--import-local`. The reader leaves the source alone. Keep the copy at the same path for a repeat import. The key includes the resolved path, item and run number. Moving the copy creates a different key.
+
+The example sends hashed identifiers, span kinds and the outcome. It doesn't copy prompts or trace bodies. An interruption produces a failed receipt with `interrupted` in its data. An active run stays open until you import a later snapshot. No background watcher runs. Please keep the source files private.
+
+## One reader stays online while the other reconnects
+
+The following checks use the older, synthetic trace fixture in the separate **Recovery** workflow.
 
 A run has two observers. The first disconnects at event 3. The other keeps watching until the producer finishes. Can the first rebuild the same view without making another execution claim?
 
