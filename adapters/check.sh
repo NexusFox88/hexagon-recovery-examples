@@ -5,8 +5,10 @@ umask 077
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export AURA_HOME="$work/aura"
-python aura-src/integrations/langgraph/guarded_node.py --record > "$work/writer"
-python aura-src/integrations/langgraph/guarded_node.py --read "$(tail -n 1 "$work/writer")" > "$work/reader"
+unset DATABASE_URL TEST_DATABASE_URL
+python aura-src/integrations/langgraph/guarded_node.py > "$work/graph"
+run=$(python adapters/parcel.py --summary "$AURA_HOME"/sessions/*.summary.json)
+python adapters/parcel.py --read "$run" > "$work/reader"
 
 shop=amber-src/examples/weekly-report/otel_export.py
 run=$(python "$shop" "$work/captured.json" --record)
