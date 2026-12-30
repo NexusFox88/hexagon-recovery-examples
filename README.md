@@ -4,6 +4,7 @@ What can a reader recover after it loses the connection? These tests use a local
 
 | Start here | What to watch for |
 | --- | --- |
+| [Amber and AURA](adapters/) | A second process reopens an order report and a denied parcel redirect. |
 | [Expense bot](expenses/) | The bot says it paid a claim. Test that statement against SQLite, then compare both runs in agentest. |
 | [Spiral](spiral/) | The start and finish land in different traces. Read a run twice and check that the second import adds nothing. |
 | [Octo](octo/) | Two tabs close at different offsets. The worker finishes with both tabs closed. |
