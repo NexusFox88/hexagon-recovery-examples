@@ -30,3 +30,12 @@ agentest std run --otlp unconfirmed.otlp.jsonl --tools tools.json --format md
 ```
 
 Check the rows for T1-002 and T1-018. Both traces say `done`. Only the first has a matching receipt. The workflow prints the verdicts separately from the live restart checks. A green workflow means the recovery assertions passed and the reports were readable.
+
+## When two tool errors look the same
+
+For a separate check, run [Two tool errors](../.github/workflows/receipts.yml) in a fork.
+The [LangGraph example](https://github.com/NexusFox88/recusal/blob/e98ef6f35e6597eaa7acaaa4a3d3f8d3098e3ff9/examples/langgraph_receipts.py)
+uses Recusal's amount limit. One refund exceeds the limit and the gate denies it.
+A smaller refund commits in SQLite before the tool raises a timeout.
+LangGraph reports an error for both. A second process reads the decision,
+reply and committed flag from a local Hexagon run without invoking the graph.
