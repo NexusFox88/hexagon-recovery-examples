@@ -22,6 +22,8 @@ Both views should show events 1 through 9, six progress updates and one executio
 
 The job uses Hexagon's Python SDK 0.2.0 with a local control plane and PostgreSQL. With that setup running, use `python two_readers.py`. To compare a native browser's automatic reconnect header with the IDs its listener saw, try the separate [EventSource probe](https://gist.github.com/NexusFox88/dcd12b04578c10303a62bd6f3c126b23).
 
+[Keep one reader online](spiral/README.md) to try the same check with Spiral’s Rust trace store. A late span, a duplicate and a finish from a different run test which events should reach each reader.
+
 ## Reproduce the race
 
 Use Python 3.12 in a clean virtual environment. All payments, notifications and approvals are simulated. There are no model calls.

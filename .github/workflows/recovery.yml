@@ -68,6 +68,21 @@ jobs:
           ref: 9298cade1d3637a2ca5f681dbf0ec86783afbd8e
           path: twring
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: masoudghanbarii/spiral
+          ref: e103f457a4b9a46a67845ff8ca23c15b48693344
+          path: spiral-src
+          sparse-checkout: rust
+          persist-credentials: false
+      - name: Build the isolated Spiral trace fixture
+        working-directory: spiral-src/rust
+        env:
+          CARGO_PROFILE_DEV_DEBUG: "0"
+        run: |
+          mkdir -p crates/spiral-store/examples
+          cp ../../spiral/reader_fixture.rs crates/spiral-store/examples/
+          cargo build --locked -p spiral-store --example reader_fixture
       - run: python -m pip install -r requirements-record.txt -r voice/requirements.txt
       - name: Test a turn with the upstream Twring reader
         run: |
@@ -105,5 +120,6 @@ jobs:
           cd ..
           python gate.py --record
           python two_readers.py
+          python spiral/two_views.py spiral-src/rust/target/debug/examples/reader_fixture
           python prompt_check.py --record
           python voice/wire_test.py twring --record
