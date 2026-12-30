@@ -4,6 +4,7 @@ What can a reader recover after it loses the connection? These tests use a local
 
 | Start here | What to watch for |
 | --- | --- |
+| [Refunds](refunds/) | The refund committed and the worker died. How many writes does its replacement send? |
 | [Symphony](symphony/) | A worker loses its start receipt. Can another find the same job without a second POST? |
 | [Amber and AURA](adapters/) | A second process reopens an order report and a denied parcel redirect. |
 | [Expense bot](expenses/) | The bot says it paid a claim. Test that statement against SQLite, then compare both runs in agentest. |

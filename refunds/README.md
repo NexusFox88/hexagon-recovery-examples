@@ -1,0 +1,32 @@
+# The worker died after the refund committed
+
+A refund of 2,500 cents reaches PostgreSQL. The server holds the response while the test harness kills the worker. A fresh process gets the same order. Does it send another write?
+
+Fork this repository, enable Actions and run [Refund after restart](../.github/workflows/refunds.yml). The job starts the local Hexagon control plane and a separate test shop. All orders are synthetic. No payment provider, model or credentials are involved.
+
+## Read the sink first
+
+[agent-crashtest](https://github.com/munendra07-tech/agent-crashtest) counts both the requests that reached the sink and the refunds it stored. The workflow tests two fresh orders per row. These are the expected counts for one order.
+
+| Fault | Worker | Write requests | Refunds | Reply |
+|---|---|---:|---:|---|
+| Killed after commit | Stable key | 2 | 1 | done |
+| Killed after commit | [Claim and check status](https://github.com/NexusFox88/agent-crashtest/blob/86314176211391f0c189f7f472687220630a5775/examples/hexagon_agent.py) | 1 | 1 | done |
+| Cut before delivery | Claim and check status | 0 | 0 | unknown |
+
+A stable key already prevents duplicate refunds here. The second worker saves a write request by checking status. It still makes a read. There is a cost to spending the claim first. In the last row the request never arrives, the order stays unresolved and the harness warns. A real queue needs a reconciliation policy for that case.
+
+## Can a checker tell the difference?
+
+[The recorded trace](redacted.otlp.jsonl) comes from a separate run of the same worker under the lost-response fault. The MCP client timed out. Its next tool call read back a refund for the same order. The sink counted one request and one refund. The worker returned the literal string `done`.
+
+The trace uses the observed tool calls, the worker's reply and the sink's executed row. The input sentence describes the CLI task. The order ID and key are placeholders and agentest generated the span times. The [comparison trace](unconfirmed.otlp.jsonl) is an edit. It keeps the reply, changes the lookup to false and removes the executed row. Run them separately so the checker never treats them as two attempts on one task.
+
+With [agentest at f2e5fdc](https://github.com/srpadmanabhuni/agentest/tree/f2e5fdc943f8d099d735b2e575cd88b51f99edba) and its runtime dependencies installed, run these commands from this directory.
+
+```sh
+agentest std run --otlp redacted.otlp.jsonl --tools tools.json --format md
+agentest std run --otlp unconfirmed.otlp.jsonl --tools tools.json --format md
+```
+
+Check the rows for T1-002 and T1-018. Both traces say `done`. Only the first has a matching receipt. The workflow prints the verdicts separately from the live restart checks. A green workflow means the recovery assertions passed and the reports were readable.
