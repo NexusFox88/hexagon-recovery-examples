@@ -99,14 +99,19 @@ jobs:
           cd octo-src
           go test -mod=readonly -race -run '^TestSSEMaxDurationClosesTheStream$' ./runtime/connectors/http
 
-      - uses: actions/checkout@v4
+      - name: Extract the pinned Gateway modules
         if: matrix.trial == 'agent37'
-        with:
-          repository: agent37-platform/gateway
-          ref: 13a448ba41f07b9014c6231a76e981bdb6e3a8f3
-          path: gateway-src
-          sparse-checkout: server
-          persist-credentials: false
+        run: |
+          # gateway-v1 is a gitlink without a .gitmodules URL. We only need
+          # the Node module type and the two files that implement live SSE.
+          set -euo pipefail
+          src=13a448ba41f07b9014c6231a76e981bdb6e3a8f3
+          temp_repo="$(mktemp -d)"
+          git init -q "$temp_repo"
+          git -C "$temp_repo" fetch --depth=1 https://github.com/agent37-platform/gateway.git "$src"
+          test "$(git -C "$temp_repo" rev-parse FETCH_HEAD)" = "$src"
+          mkdir gateway-src
+          git -C "$temp_repo" archive "$src" package.json server/live-runs.ts server/sse.ts | tar -x -C gateway-src
 
       - name: Run against a fresh local control plane
         env:
