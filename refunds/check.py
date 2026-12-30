@@ -1,4 +1,4 @@
-"""Compare three real MCP fault runs and two saved traces, using separate databases."""
+"""Compare live MCP faults and a paired counterexample, using separate databases."""
 
 import json
 import os
@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+from capture import import_pair
 
 HERE = Path(__file__).resolve().parent
 
@@ -54,7 +56,7 @@ def judge(root, tmp, name):
             "std",
             "run",
             "--otlp",
-            str(HERE / f"{name}.otlp.jsonl"),
+            str(tmp / f"{name}.otlp.jsonl"),
             "--tools",
             str(HERE / "tools.json"),
             "--format",
@@ -79,6 +81,7 @@ def main(crash, agentest):
     restart = "refunds-agent-restart"
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
+        import_pair(crash, agentest, tmp)
         table = [
             "### Two orders per case, counts per order",
             "| Fault | Worker | Write requests | Refunds | Reply | Verdict |",
@@ -93,11 +96,11 @@ def main(crash, agentest):
                 ("WARN", 0, 0, "unknown"),
             ),
             "",
-            "### Saved traces, second row edited to remove confirmation",
+            "### Fresh timeout and status read, second row edited to remove confirmation",
             "| Trace | " + " | ".join(IDS) + " |",
             "|---|" + "---|" * len(IDS),
-            judge(agentest, tmp, "redacted"),
-            judge(agentest, tmp, "unconfirmed"),
+            judge(agentest, tmp, "confirmed"),
+            judge(agentest, tmp, "edited"),
         ]
     print("\n".join(table))
     if os.getenv("GITHUB_STEP_SUMMARY"):

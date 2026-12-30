@@ -18,6 +18,12 @@ A stable key already prevents duplicate refunds here. The second worker saves a 
 
 ## Can a checker tell the difference?
 
+The workflow runs one more order with the lost-response fault. [The observer](observe.py) checks the order on both MCP calls before replacing the ID with a placeholder. [The importer](capture.py) requires one matching write at the sink, a timeout and a positive lookup. It gives agentest the fresh trace and a copy with two edits. The lookup says false and the executed row is gone. The reply stays the same. Only the first row in this pair came from the worker.
+
+To rerun the experiment locally, follow the [workflow](../.github/workflows/refunds.yml) to install the two projects and start the control plane. Run `python refunds/check.py crash agentest-src` from the checkout root. The temporary traces are removed when the script exits.
+
+### Inspect a saved pair without starting a server
+
 [The recorded trace](redacted.otlp.jsonl) comes from a separate run of the same worker under the lost-response fault. The MCP client timed out. Its next tool call read back a refund for the same order. The sink counted one request and one refund. The worker returned the literal string `done`.
 
 The trace uses the observed tool calls, the worker's reply and the sink's executed row. The input sentence describes the CLI task. The order ID and key are placeholders and agentest generated the span times. The [comparison trace](unconfirmed.otlp.jsonl) is an edit. It keeps the reply, changes the lookup to false and removes the executed row. Run them separately so the checker never treats them as two attempts on one task.

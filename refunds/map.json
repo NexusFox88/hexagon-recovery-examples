@@ -1,0 +1,6 @@
+{
+  "dialect": "file:refund_events.py",
+  "framework": "Hexagon 0.2.0 worker, MCP 2.3.0",
+  "observations": {"final_answer":["output.final_answer"],"executed":["output.executed"]},
+  "labels":{"inputs":{"canon":{"families":["canonical"]}},"relations":[]}
+}
