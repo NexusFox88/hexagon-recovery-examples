@@ -1,9 +1,12 @@
 # Agent recovery examples
 
-What can a reader recover after it loses the connection? These tests use a local Hexagon control plane, PostgreSQL and the Python or Node SDK. Each one runs against a pinned upstream checkout. They make no model calls.
+What can a reader recover after it loses the connection? These tests use a local Hexagon control plane, PostgreSQL and the Python or Node SDK. Upstream checkouts and the Railtracks release are pinned. They make no model calls.
 
 | Start here | What to watch for |
 | --- | --- |
+| [Booking desk](reservations/) | Railtracks rejects two calls. Which customer still has a booking? |
+| [Quote replay](https://github.com/NexusFox88/monorepo/tree/496a7558c97cc263bd9b7d1459c5af43b1abad1c/examples/own-agent-framework) | Can a second process read the cheapest quote without contacting the providers again? |
+| [Brief citations](https://github.com/NexusFox88/execscout-data/blob/4b147f84cb983f4cdaebc50ffffa6f879e334e55/examples/mcp_langchain.py) | Does a saved ExecScout brief still have its source links after the MCP adapter is uninstalled? |
 | [Refunds](refunds/) | The refund committed and the worker died. How many writes does its replacement send? |
 | [Symphony](symphony/) | A worker loses its start receipt. Can another find the same job without a second POST? |
 | [Amber and AURA](adapters/) | A second process reopens an order report and a denied parcel redirect. |
@@ -14,6 +17,10 @@ What can a reader recover after it loses the connection? These tests use a local
 
 [Inspect the Linux results](https://github.com/NexusFox88/hexagon-recovery-examples/actions/runs/52673401583) or [fork this repo](https://github.com/NexusFox88/hexagon-recovery-examples/fork). In your fork, open **Actions**, enable workflows if prompted, then choose a workflow and click **Run workflow** on `main`:
 
+- **Booking desk** checks the reservation after the worker and its SQLite fixture are gone.
+- **Quote replay** submits one Pactlane job twice and compares the reads.
+- **Brief citations** reads the public ExecScout MCP service. Coverage changes with the daily brief.
+- **Refund after restart** checks write counts and sends a fresh trace and an edited copy through agentest.
 - **Expense replay** compares a bot's claim with the two SQLite outcomes in agentest.
 - **Adapter replay** checks the saved shop report and the denied parcel redirect.
 - **Recovery trials** lets you pick `spiral`, `octo`, `agent37` or `all`.

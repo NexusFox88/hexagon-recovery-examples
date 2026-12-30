@@ -1,0 +1,108 @@
+name: Quote replay
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/quotes.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: recovery
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d recovery"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/Hexagon
+          ref: cd55670c9b6e4aa2bf4ba8f0f9514100a8ff27e7
+          path: plane
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+        working-directory: plane
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/monorepo
+          ref: 496a7558c97cc263bd9b7d1459c5af43b1abad1c
+          path: market
+          persist-credentials: false
+      - name: Check the plain TypeScript workspace
+        working-directory: market
+        env:
+          TURBO_TELEMETRY_DISABLED: "1"
+        run: |
+          set -eu
+          npm install --prefix "$RUNNER_TEMP/runtime" bun@1.4.2
+          export PATH="$RUNNER_TEMP/runtime/node_modules/.bin:$PATH"
+          echo "$RUNNER_TEMP/runtime/node_modules/.bin" >>"$GITHUB_PATH"
+          bun --version
+          bun install --frozen-lockfile
+          bun run --cwd examples/own-agent-framework start
+          bun run --cwd examples/own-agent-framework test
+          bun run --cwd examples/own-agent-framework typecheck
+      - name: Run against a fresh local control plane
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:5432/recovery
+          HOST: 127.0.0.1
+          PREVIEW_HOST: 127.0.0.1
+          PORT: "0"
+          PREVIEW_PORT: "0"
+        run: |
+          set -eu
+          umask 077
+          export HEXAGON_DATA_DIR="$(mktemp -d)"
+          export HEXAGON_LOCAL_DISCOVERY_FILE="$HEXAGON_DATA_DIR/descriptor.json"
+          cd plane
+          node --import tsx tooling/migrate.ts
+          node --import tsx apps/control-plane/main.ts >"$HEXAGON_DATA_DIR/plane.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 120); do
+            if test -s "$HEXAGON_DATA_DIR/connection.json"; then break; fi
+            kill -0 "$pid"
+            sleep 0.25
+          done
+          test -s "$HEXAGON_DATA_DIR/connection.json"
+          cd ..
+          unset DATABASE_URL
+          cd market
+          demo=$(mktemp -d)
+          cp examples/own-agent-framework/history.mjs "$demo/"
+          ln -s "$PWD/examples/own-agent-framework/src" "$demo/src"
+          curl -fsSL https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.2.0/hexagon-agent-sdk-0.2.0.tgz -o "$demo/sdk.tgz"
+          echo "e822750189ba07f865d40ac23b46ee29987a9d261a577d2ba6769cef2ee6bdee  $demo/sdk.tgz" | sha256sum -c -
+          npm install --prefix "$demo" "$demo/sdk.tgz"
+          run=$(bun "$demo/history.mjs" record report-1)
+          bun "$demo/history.mjs" read "$run" | tee "$demo/before"
+          grep -qx 'completed' "$demo/before"
+          grep -q '^buyer.discover ' "$demo/before"
+          grep -q '^buyer.request_quotes ' "$demo/before"
+          test "$(wc -l < "$demo/before")" -eq 3
+          cut -d' ' -f2- "$demo/before" | tail -n+2 | jq -se '.[0].count==2 and .[1].count==1 and .[1].best.priceAtomic=="4000000"'
+          if bun "$demo/history.mjs" record report-1 >"$demo/id" 2>"$demo/error"; then
+            exit 1
+          fi
+          test "$run" = "$(cat "$demo/id")"
+          grep -q 'agent_not_running' "$demo/error"
+          bun "$demo/history.mjs" read "$run" | diff - "$demo/before"
+          echo 'Recovered one quote from two providers. A duplicate job stopped at the claim. Both reads matched.' >> "$GITHUB_STEP_SUMMARY"

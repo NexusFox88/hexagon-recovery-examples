@@ -1,0 +1,99 @@
+name: Brief citations
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/filings.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:
+        image: postgres:16
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: recovery
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d recovery"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/Hexagon
+          ref: cd55670c9b6e4aa2bf4ba8f0f9514100a8ff27e7
+          path: plane
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund
+        working-directory: plane
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/execscout-data
+          ref: 4b147f84cb983f4cdaebc50ffffa6f879e334e55
+          path: feed
+          persist-credentials: false
+      - name: Read the public MCP endpoint without Hexagon
+        run: |
+          set -eu
+          cd feed
+          node scripts/validate.mjs
+          python -m pip install langchain-mcp-adapters==0.3.2
+          python examples/mcp_langchain.py
+          python -m pip install -r ../requirements-sdk.txt
+      - name: Run against a fresh local control plane
+        env:
+          DATABASE_URL: postgresql://postgres@127.0.0.1:5432/recovery
+          HOST: 127.0.0.1
+          PREVIEW_HOST: 127.0.0.1
+          PORT: "0"
+          PREVIEW_PORT: "0"
+        run: |
+          set -eu
+          umask 077
+          export HEXAGON_DATA_DIR="$(mktemp -d)"
+          export HEXAGON_LOCAL_DISCOVERY_FILE="$HEXAGON_DATA_DIR/descriptor.json"
+          cd plane
+          node --import tsx tooling/migrate.ts
+          node --import tsx apps/control-plane/main.ts >"$HEXAGON_DATA_DIR/plane.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 120); do
+            if test -s "$HEXAGON_DATA_DIR/connection.json"; then break; fi
+            kill -0 "$pid"
+            sleep 0.25
+          done
+          test -s "$HEXAGON_DATA_DIR/connection.json"
+          cd ..
+          unset DATABASE_URL
+          cd feed
+          python examples/mcp_langchain.py --save >"$RUNNER_TEMP/save"
+          run=$(sed -n 's/^Run ID: //p' "$RUNNER_TEMP/save")
+          test -n "$run"
+          tail -n+2 "$RUNNER_TEMP/save" >"$RUNNER_TEMP/before"
+          # A fresh interpreter without LangChain can only read the snapshot.
+          python -m pip uninstall -y langchain-mcp-adapters
+          python examples/mcp_langchain.py --read "$run" | tee "$RUNNER_TEMP/replay"
+          diff -u "$RUNNER_TEMP/before" "$RUNNER_TEMP/replay"
+          grep -q '^ExecScout' "$RUNNER_TEMP/replay"
+          # The live brief can have no handover or no matching vote.
+          if grep -q 'Say-on-pay support:' "$RUNNER_TEMP/replay"; then
+            grep -q '^https://' "$RUNNER_TEMP/replay"
+          fi
+          echo 'The saved brief matched byte for byte after removing the MCP adapter.' >> "$GITHUB_STEP_SUMMARY"
