@@ -1,0 +1,33 @@
+name: Parcel receipt
+on:
+  push:
+    branches: [verify/parcel-receipt]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: NexusFox88/aura
+          ref: 55f0d3747a872557b010c3c308f4588b7b14afbc
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]" langgraph
+      - run: black --check aura tests integrations examples
+      - run: flake8 aura tests integrations examples
+      - name: Verify the default export without an SDK
+        run: |
+          set -eu
+          python integrations/langgraph/guarded_node.py | tee "$RUNNER_TEMP/receipt"
+          id=$(sed -n 's/^Session ID: //p' "$RUNNER_TEMP/receipt")
+          jsonl=$(sed -n 's/^Session JSONL: //p' "$RUNNER_TEMP/receipt")
+          aura report show "$id" | tee "$RUNNER_TEMP/report"
+          grep 'Verdict: FAIL' "$RUNNER_TEMP/report"
+          grep 'tools: calls=1, denied=1' "$RUNNER_TEMP/report"
+          aura verify chain "$jsonl" | jq -e '.hash_chain_valid == true'
+      - run: pytest --cov=aura --cov-report=term-missing --ignore=tests/integration
