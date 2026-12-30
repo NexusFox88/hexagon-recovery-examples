@@ -14,6 +14,14 @@ In the **reader** job, look for the two lines that start with `Reopened the same
 
 [Share the first difference you saw](https://github.com/NexusFox88/hexagon-recovery-examples/issues/new?template=replay.md). A single line about where the result changed helps. Keep private logs out of the issue.
 
+## Two readers disconnect at 7 and 8
+
+Open [two_readers.py](two_readers.py) or run the **safe** workflow above. One job has two live readers with separate SQLite files. Close the first at 7. The second gets 8 before it disconnects. Finish the job while both are away, then reopen each view using its own file.
+
+Both views should show events 1 through 9, six progress updates and one execution claim. The SDK returns each saved prefix before the missing tail, so replace the view on reopen. Appending the full result would duplicate the prefix.
+
+The job uses Hexagon's Python SDK 0.2.0 with a local control plane and PostgreSQL. With that setup running, use `python two_readers.py`. To compare a native browser's automatic reconnect header with the IDs its listener saw, try the separate [EventSource probe](https://gist.github.com/NexusFox88/dcd12b04578c10303a62bd6f3c126b23).
+
 ## Reproduce the race
 
 Use Python 3.12 in a clean virtual environment. All payments, notifications and approvals are simulated. There are no model calls.

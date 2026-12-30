@@ -104,5 +104,6 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           python gate.py --record
+          python two_readers.py
           python prompt_check.py --record
           python voice/wire_test.py twring --record
