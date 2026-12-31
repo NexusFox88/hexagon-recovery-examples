@@ -2,7 +2,7 @@ name: Refund after restart
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, test/merged-upstreams]
     paths:
       - '.github/workflows/refunds.yml'
       - 'refunds/**'
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/Hexagon
-          ref: cd55670c9b6e4aa2bf4ba8f0f9514100a8ff27e7
+          ref: 026f88894a603a396e3eb42b85923a4804bb2137
           path: plane
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -41,20 +41,20 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - run: python -m pip install -r requirements-sdk.txt
+      - run: python -m pip install -r refunds/requirements-sdk.txt
       - run: npm ci --no-audit --no-fund
         working-directory: plane
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: srpadmanabhuni/agentest
-          ref: f2e5fdc943f8d099d735b2e575cd88b51f99edba
+          ref: 6b7e04b42d11ad0bb8b1a68eda93ca34bfc33264
           path: agentest-src
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: NexusFox88/agent-crashtest
-          ref: 14796df55585c2a7b9cc8694182d64d4d2437c93
+          repository: munendra07-tech/agent-crashtest
+          ref: 930a8dd002333ec82b5ef02614dd0a25f459507f
           path: crash
           persist-credentials: false
       - run: python -m pip install PyYAML==6.0.3 -e './crash[dev]'

@@ -4,6 +4,11 @@ A refund of 2,500 cents reaches PostgreSQL. The server holds the response while 
 
 Fork this repository, enable Actions and run [Refund after restart](../.github/workflows/refunds.yml). The job starts the local Hexagon control plane and a separate test shop. All orders are synthetic. No payment provider, model or credentials are involved.
 
+The workflow pins the [SQLite worker merged in agent-crashtest](https://github.com/munendra07-tech/agent-crashtest/pull/51)
+and [the upstream agentest revision](https://github.com/srpadmanabhuni/agentest/pull/1779).
+Only the Hexagon worker in this repository needs a control plane. You can run
+the SQLite case on its own without installing the SDK.
+
 ## Read the sink first
 
 [agent-crashtest](https://github.com/munendra07-tech/agent-crashtest) counts both the requests that reached the sink and the refunds it stored. The workflow tests two fresh orders per row. These are the expected counts for one order.
