@@ -69,7 +69,10 @@ def launch(name, task):
                             "readOnlyRootFilesystem": True,
                             "capabilities": {"drop": ["ALL"]},
                         },
-                        "resources": {"limits": {"memory": "256Mi", "cpu": "1"}},
+                        "resources": {
+                            "requests": {"memory": "48Mi", "cpu": "150m"},
+                            "limits": {"memory": "256Mi", "cpu": "1"},
+                        },
                         "volumeMounts": [
                             {"mountPath": "/task", "name": "task", "readOnly": True},
                             {"mountPath": "/tmp", "name": "scratch"},

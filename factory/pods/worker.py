@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 import check_registry
@@ -38,6 +39,13 @@ def work(folder):
     elif phase == "review":
         with Path("test_cart.py").open("a") as tests:
             tests.write("assert total([]) == 0\n")
+    elif phase == "boundary":
+        qty = request["qty"]
+        assert type(qty) is int and 0 <= qty <= 4
+        with Path("test_cart.py").open("a") as tests:
+            tests.write(f"assert total([(3, {qty})]) == {3 * qty}\n")
+        # Leave enough time to measure scheduling overlap on a small CI runner.
+        time.sleep(12)
     else:
         raise ValueError("Unknown exercise")
     git("add", "cart.py", "test_cart.py")

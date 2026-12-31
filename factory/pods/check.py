@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
@@ -51,11 +52,11 @@ def request(source, phase, edit):
     )
 
 
-def send(fault="none"):
+def send(fault="none", path="request.json"):
     cmd = [
         sys.executable,
         str(Path(__file__).with_name("dispatch.py")),
-        "request.json",
+        path,
         fault,
     ]
     proc = subprocess.run(
@@ -76,6 +77,49 @@ def accept(result, changed):
     assert git("rev-parse", "FETCH_HEAD^") == result["parent"]
     assert git("diff", "--name-only", "HEAD", "FETCH_HEAD") == changed
     git("merge", "-q", "--ff-only", "FETCH_HEAD")
+
+
+def burst(client, board, runs):
+    # All five workers receive the same parent but add different test cases.
+    run_id = runs.make_run_id(300, "aa03")
+    request("template", "start", "boundary")
+    parent = git("rev-parse", "HEAD")
+    command = json.loads(Path("request.json").read_text())
+    sources = []
+    for qty in range(5):
+        source = runs.item_source(board, run_id, f"story:{qty + 3}")
+        sources.append(source)
+        command["source"] = source
+        command["task"]["qty"] = qty
+        Path(f"request-{qty}.json").write_text(json.dumps(command))
+
+    def dispatch(qty):
+        return send(path=f"request-{qty}.json")
+
+    with ThreadPoolExecutor(5) as workers:
+        completed = list(workers.map(dispatch, range(5)))
+    assert len({entry["uid"] for entry in completed}) == 5
+    assert len({entry["tip"] for entry in completed}) == 5
+    for qty, entry in enumerate(completed):
+        assert entry["state"] == "passed" and entry["exit"] == 0
+        Path("case.bundle").write_bytes(
+            base64.b64decode(entry["bundle"], validate=True)
+        )
+        git("fetch", "-q", "case.bundle", "refs/heads/delivery")
+        assert git("rev-parse", "FETCH_HEAD^") == parent
+        assert git("rev-parse", "FETCH_HEAD") == entry["tip"]
+        assert git("diff", "--name-only", parent, "FETCH_HEAD") == "test_cart.py"
+        assert git("show", "FETCH_HEAD:test_cart.py").endswith(
+            f"assert total([(3, {qty})]) == {3 * qty}"
+        )
+        job = client.track("board-pod", sources[qty])
+        records = client.external_events(job.id)["events"]
+        assert [e["data"]["uid"] for e in records if e["type"] == "board.checked"] == [
+            entry["uid"]
+        ]
+        job.finish()
+    assert git("rev-parse", "HEAD") == parent
+    return completed
 
 
 def main(workspace):
@@ -166,9 +210,25 @@ def main(workspace):
     request(cut, "start", "subtotal")
     send("before")
     assert send() == {"state": "unknown"}
+    parallel = burst(client, board, runs)
+    parallel_ids = {entry["uid"] for entry in parallel}
     all_pods = json.loads(kube("get", "pods", "-o", "json"))["items"]
     actual = {p["metadata"]["uid"] for p in all_pods}
-    assert len(actual) == 3 and actual == {failed["uid"], fixed["uid"], reviewed["uid"]}
+    assert len(actual) == 8 and actual - parallel_ids == {
+        failed["uid"],
+        fixed["uid"],
+        reviewed["uid"],
+    }
+    intervals = [
+        p["status"]["containerStatuses"][0]["state"]["terminated"]
+        for p in all_pods
+        if p["metadata"]["uid"] in parallel_ids
+    ]
+    assert len(intervals) == 5
+    last_start = max(span["startedAt"] for span in intervals)
+    first_stop = min(span["finishedAt"] for span in intervals)
+    assert last_start < first_stop, (last_start, first_stop)
+
     assert all(p["status"]["phase"] == "Succeeded" for p in all_pods)
     assert all(
         p["status"]["containerStatuses"][0]["restartCount"] == 0 for p in all_pods
@@ -181,6 +241,13 @@ def main(workspace):
             f"| {label} | {result['uid']} | {result['tip'][:12]} | {result['state']} |"
         )
     lines.append("| Cut before dispatch | none | none | unknown |")
+    for qty, entry in enumerate(parallel):
+        lines.append(
+            f"| Quantity {qty} | {entry['uid']} | {entry['tip'][:12]} | {entry['state']} |"
+        )
+    lines.extend(
+        ["", f"All five containers were running from {last_start} to {first_stop}."]
+    )
     print("\n".join(lines))
     if os.getenv("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
