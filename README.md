@@ -4,6 +4,7 @@ What can a reader recover after it loses the connection? These tests use a local
 
 | Start here | What to watch for |
 | --- | --- |
+| [Run readers](readers/) | What can a phone see after a restart? Which failed command can a debugger identify without the task logs? |
 | [Phone reconnect](phone/) | The phone disconnects before the delivery fee edit. Can it recover the result without making the edit twice? |
 | [Board Pods](factory/pods/) | The dispatcher dies right after Kubernetes accepts a Pod. Does the board start another worker? |
 | [Booking desk](reservations/) | Railtracks rejects two calls. Which customer still has a booking? |
