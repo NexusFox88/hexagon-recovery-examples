@@ -2,7 +2,7 @@ name: Board Pods
 on:
   workflow_dispatch:
   push:
-    branches: [main, verify/board-retry]
+    branches: [main]
     paths:
       - '.github/workflows/pods.yml'
       - 'factory/pods/**'
