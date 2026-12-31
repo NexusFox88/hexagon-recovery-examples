@@ -80,7 +80,8 @@ def accept(result, changed):
 
 def main(workspace):
     sys.path.insert(0, str(workspace.resolve()))
-    from boards import factory, runs
+    from boards import runs
+    from boards.store import JsonRecord
 
     client = Hexagon.local()
     board = "demo-" + uuid4().hex[:10]
@@ -101,12 +102,41 @@ def main(workspace):
     accept(failed, "cart.py")
     job = client.track("board-pod", source)
     cursor = client.external_run(job.id)["last_id"]
-    verdict = factory.compact_verification(failed)
-    used = row["check_retries"]
-    assert factory.check_retry_decision(verdict, retries_used=used) == "retry"
+    row.update(task_id=job.id, disposition="ready")
+    first["items"][row["id"]] = row
+    record = JsonRecord("board.json")
+    record.write(first)
+    Path("failure.json").write_text(json.dumps(failed))
+    request(source, "check-1", "quantity")
 
-    request(source, f"check-{used + 1}", "quantity")
-    fixed = send()
+    def verify(mode):
+        proc = subprocess.run(
+            [
+                sys.executable,
+                str(Path(__file__).with_name("retry.py")),
+                str(workspace),
+                mode,
+            ],
+            timeout=240,
+            check=False,
+        )
+        assert proc.returncode == (75 if mode == "cut" else 0)
+
+    verify("cut")
+    assert record.read()["items"][row["id"]]["check_retries"] == 0
+    assert not Path("repair.json").exists()
+    before = {
+        p["metadata"]["uid"]
+        for p in json.loads(kube("get", "pods", "-o", "json"))["items"]
+    }
+    assert len(before) == 2
+    verify("recover")
+    fixed = json.loads(Path("repair.json").read_text())
+    assert fixed["uid"] in before
+    verify("verify")
+    print(
+        "verify_item recovered the same repair Pod, advanced retries from 0 to 1 and passed attempt 2."
+    )
     assert fixed == send()
     assert fixed["state"] == "passed" and fixed["exit"] == 0
     accept(fixed, "cart.py")

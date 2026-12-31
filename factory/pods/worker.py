@@ -61,6 +61,7 @@ def work(folder):
         "parent": request["revision"],
         "tip": tip,
         "state": result["state"],
+        "checks": result,
         "exit": result["results"][0]["exit_code"],
         "bundle": base64.b64encode(output.read_bytes()).decode("ascii"),
     }
