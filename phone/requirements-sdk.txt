@@ -1,0 +1,1 @@
+hexagon-agent-sdk @ https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.2.1/hexagon_agent_sdk-0.2.1-py3-none-any.whl#sha256=d8d050603d21a1d3773ff6adac45cfaff4c532291afa84f958427e1f18a58c81

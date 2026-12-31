@@ -244,11 +244,19 @@ def crash_after_write(mode):
             time.sleep(0.05)
         else:
             raise TimeoutError("No file write")
+        # Even a trusted operator must not resolve a worker we can see running.
+        assert phone.post(f"{ROOT}/{run}/reconcile", json={
+            "after": "3", "stop_id": str(uuid4()), "receipt_id": str(uuid4()),
+            "outcome": "applied",
+        }).status_code == 409
         proc.kill()
-        assert proc.wait(timeout=10) != 0
+        exit_code = proc.wait(timeout=10)
+        assert exit_code != 0
+        stop_id = str(uuid4())
+        Path(stop_id).write_text(json.dumps({"run": run, "pid": proc.pid, "exit": exit_code}))
 
     Path("pause-after-write").unlink()
-    assert "amount >= 500" in Path("shop.py").read_text()
+    assert Path("shop.py").read_text() == "def fee(amount): return 0 if amount >= 500 else 6\n"
     with backend(mode) as (phone, _):
         phone.headers.update(key)
         saved = phone.get(view).json()["events"]
@@ -258,8 +266,39 @@ def crash_after_write(mode):
         compare_snapshot(run, "running", saved)
         assert phone.get(view).json()["events"] == saved
         assert phone.get(view, params={"after": saved[-1]["id"]}).json()["events"] == []
+        # Customer evidence lives on the laptop. Only opaque IDs cross the API.
+        status = f"{ROOT}/{run}/recovery"
+        resolve = f"{ROOT}/{run}/reconcile"
+        point = phone.get(status).json()
+        assert point["after"] == saved[-1]["id"] and point["outcome"] is None
+        assert json.loads(Path(stop_id).read_text())["run"] == run
+        assert Path("writes").read_text() == "edit\n"
+        receipt_id = str(uuid4())
+        Path(receipt_id).write_text(json.dumps({
+            "run": run, "after": point["after"], "outcome": "applied",
+            "observed": Path("shop.py").read_text(),
+        }))
+        body_proof = {"stop_id": stop_id, "receipt_id": receipt_id,
+                      "after": point["after"], "outcome": "applied"}
+        assert phone.post(resolve, json={**body_proof, "after": "1"}).status_code == 409
+        # Discard the response and resubmit the same proof after another restart.
+        assert phone.post(resolve, json=body_proof).status_code == 200
+
+    with backend(mode) as (phone, _):
+        phone.headers.update(key)
+        assert phone.post(resolve, json=body_proof).json() == {
+            "run": run, "outcome": "applied", "state": "failed",
+        }
+        assert phone.post(resolve, json={**body_proof, "outcome": "not_applied"}).status_code == 409
+        assert phone.post(path, json=body).json() == launch.json()
+        final = phone.get(status)
+        assert final.json()["outcome"] == "applied" and final.json()["state"] == "failed"
+        assert receipt_id not in final.text and stop_id not in final.text
+        tail = phone.get(view, params={"after": saved[-1]["id"]}).json()["events"]
+        assert tail == [{"id": final.json()["after"], "type": "run.failed"}]
+        compare_snapshot(run, "failed", saved + tail)
     assert Path("writes").read_text() == "edit\n"
-    print(mode, "Backend killed after write. One edit, no result, inspect before retrying.")
+    print(mode, "Verified one edit after worker exit. One failed run. No second write.")
 
 
 if __name__ == "__main__":

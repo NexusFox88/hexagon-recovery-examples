@@ -2,7 +2,7 @@ name: Reader compatibility
 on:
   workflow_dispatch:
   push:
-    branches: [main, test/reader-matrix]
+    branches: [main, test/interrupted-worker, test/reader-matrix]
     paths: ['.github/workflows/reader-matrix.yml']
 
 permissions:
@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/Neo--DevPilot-Agent
-          ref: 1e3097eca01ceffd477701be20e9c02b138e4d02
+          ref: 5e73417d3f630f06a938e5f4d2ab5d237d52bd10
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:

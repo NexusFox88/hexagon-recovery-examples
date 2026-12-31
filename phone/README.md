@@ -69,6 +69,14 @@ The file has changed once. The last recorded event is still the tool call.
 Both the phone and TracePress can see that event. Neither has a receipt
 for the write. The run still says `running` even though the worker is gone.
 
-Check the workspace before deciding what to do. Starting a different job
-with a new request ID could repeat the side effect. The test covers both
-ReAct and Claude Code routes and uses a scripted handler for each.
+The test waits for the backend process to exit, checks the exact file
+contents and counts the edits. It keeps both records on the laptop.
+An admin submits their IDs at the original checkpoint. The workflow
+ends as `failed`, and the edit shows up as `applied`. The phone and
+TracePress now see a fourth event. Restarting again and resending
+the same confirmation adds no event and changes no file.
+
+The adapter trusts the admin to check the evidence. This fixture owns
+the only writer. In a pool, fence every writer before confirming a
+stop. A missing receipt leaves the job open. A fresh job ID could
+repeat the edit.

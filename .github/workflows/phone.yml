@@ -2,7 +2,7 @@ name: Phone reconnect
 on:
   workflow_dispatch:
   push:
-    branches: [main, test/worker-exit]
+    branches: [main, test/interrupted-worker, test/worker-exit]
     paths:
       - '.github/workflows/phone.yml'
       - 'phone/**'
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/Hexagon
-          ref: cd55670c9b6e4aa2bf4ba8f0f9514100a8ff27e7
+          ref: 5493595606c1d8c923dc34a4becea31d84981d03
           path: plane
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -41,14 +41,14 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - run: python -m pip install -r requirements-sdk.txt
+      - run: python -m pip install -r phone/requirements-sdk.txt
       - run: npm ci --no-audit --no-fund
         working-directory: plane
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/Neo--DevPilot-Agent
-          ref: 1e3097eca01ceffd477701be20e9c02b138e4d02
+          ref: 5e73417d3f630f06a938e5f4d2ab5d237d52bd10
           path: mobile
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
