@@ -1,0 +1,28 @@
+name: Crewplane generic CLI
+on:
+  push:
+    branches: [test/crewplane-cli]
+    paths: ['.github/workflows/crewplane.yml']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: NexusFox88/crewplane
+          ref: 560158db48e846cbd439e704c46b766607b8975d
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version-file: packaging/uv-bootstrap-version.txt
+          enable-cache: false
+      - run: uv sync --locked --python 3.13 --extra dev
+      - run: uv run --locked --extra dev ruff check docs/examples/hexagon/review.py
+      - run: uv run --locked --extra dev ruff format --check docs/examples/hexagon/review.py
+      - run: make check
