@@ -2,7 +2,7 @@ name: Expense replay
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, verify/upstream-readers]
     paths:
       - '.github/workflows/expenses.yml'
       - 'expenses/check.py'
@@ -47,8 +47,8 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: NexusFox88/agentest
-          ref: e1c4172c8e62d819e0b4e3f66edc77d01452a323
+          repository: srpadmanabhuni/agentest
+          ref: 6b7e04b42d11ad0bb8b1a68eda93ca34bfc33264
           path: agentest-src
           persist-credentials: false
       - run: python -m pip install PyYAML==6.0.3

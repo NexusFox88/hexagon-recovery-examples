@@ -21,7 +21,7 @@ both sets of checks. The workflow creates a temporary control plane and database
 
 [check.py](check.py) dispatches the synthetic requests against SQLite. It
 records each call and its actual result with the Hexagon Python SDK. The
-[proposed agentest adapter](https://github.com/srpadmanabhuni/agentest/pull/1779)
+[merged agentest example](https://github.com/srpadmanabhuni/agentest/pull/1779)
 reads the completed runs back and converts them to tool spans. The harness
 queries SQLite separately for the effect. The four inputs and expected control
 come from agentest's expense bot example. This tests one toy policy and a fixed
@@ -30,12 +30,12 @@ reply. Nobody gets paid.
 ## Run locally
 
 From this repository's root, use Python 3.12 with an isolated local Hexagon
-control plane. Review the pinned [file adapter](https://github.com/NexusFox88/agentest/tree/e1c4172c8e62d819e0b4e3f66edc77d01452a323/examples/hexagon_import)
+control plane. Review the pinned [file adapter](https://github.com/srpadmanabhuni/agentest/tree/6b7e04b42d11ad0bb8b1a68eda93ca34bfc33264/examples/hexagon_import)
 before running it. The script writes eight test runs to the selected workspace.
 
 ```sh
 python -m pip install -r requirements-sdk.txt PyYAML==6.0.3
-git clone --branch examples/import-hexagon-tool-events https://github.com/NexusFox88/agentest.git agentest-src
-git -C agentest-src checkout --detach e1c4172c8e62d819e0b4e3f66edc77d01452a323
+git clone https://github.com/srpadmanabhuni/agentest.git agentest-src
+git -C agentest-src checkout --detach 6b7e04b42d11ad0bb8b1a68eda93ca34bfc33264
 python expenses/check.py agentest-src
 ```
