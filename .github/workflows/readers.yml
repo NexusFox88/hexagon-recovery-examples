@@ -2,7 +2,7 @@ name: Run readers
 on:
   workflow_dispatch:
   push:
-    branches: [main, verify/phone-diagnostics]
+    branches: [main]
     paths:
       - '.github/workflows/readers.yml'
       - 'readers/**'
