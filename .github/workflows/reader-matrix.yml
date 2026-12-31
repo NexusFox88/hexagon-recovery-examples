@@ -1,0 +1,67 @@
+name: Reader compatibility
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, test/reader-matrix]
+    paths: ['.github/workflows/reader-matrix.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  mobile:
+    name: DevPilot backend / Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.12', '3.14']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/Neo--DevPilot-Agent
+          ref: 1e3097eca01ceffd477701be20e9c02b138e4d02
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run the backend suite without the optional SDK
+        run: |
+          python -m pip install --require-hashes -r requirements-dev.lock
+          python -m pip install --no-deps -e .
+          python -c "import importlib.util; assert importlib.util.find_spec('hexagon') is None"
+          python -m pytest tests/ -q
+
+  analysis:
+    name: TracePress / Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    env:
+      TRACEPRESS_TELEMETRY: "0"
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/tracepress
+          ref: d8b61387e94d7f68d6d595cd3f460d985a900cdf
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run the reader suite without the optional SDK
+        run: |
+          python -m pip install uv==0.8.17
+          uv sync --locked --python "$(command -v python)"
+          .venv/bin/python -c "import importlib.util; assert importlib.util.find_spec('hexagon') is None"
+          .venv/bin/python -m pytest -q
+      - name: Check style and types
+        if: matrix.python == '3.13'
+        run: |
+          .venv/bin/ruff check
+          .venv/bin/ruff format --check
+          .venv/bin/ty check

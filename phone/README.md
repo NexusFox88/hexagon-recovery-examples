@@ -50,3 +50,11 @@ six nodes in total, with no prompt or tool payload.
 run. The DevPilot bridge doesn't publish any messages for phone display, so
 the only two lines it can show are “Run started.” and “Run completed.”
 The workflow pins the three proposals independently.
+
+## What if the SDK isn't installed?
+
+**Actions → Reader compatibility** checks both proposed changes in their
+own environments before any SDK install. It runs DevPilot's backend suite on
+Python 3.12 and 3.14 and TracePress's suite on 3.10 and 3.13. The workflow
+verifies the optional module is absent. These are independent checks on
+the pinned forks. Upstream maintainers control their own CI.
