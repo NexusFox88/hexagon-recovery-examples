@@ -111,6 +111,26 @@ def check(mode):
         assert seen[-1]["type"] == "agent.tool_call"
         cursor = seen[-1]["id"]
         assert not Path("writes").exists()
+        from athar import TraceStore
+        from athar.adapters import import_hexagon_run
+        from backchannel.transcript.hexagon import parse
+
+        def reopen():
+            db = TraceStore("inspect.db")
+            try:
+                trace = import_hexagon_run(run, workspace="demo", store=db)
+                nodes = db.get_nodes(trace)
+                assert all(
+                    term not in repr(nodes)
+                    for term in (run, "private fixture", body["message"])
+                )
+                return [node["func_name"] for node in nodes]
+            finally:
+                db.conn.close()
+
+        first = reopen()
+        Path("watch.run").write_text(run + "\n")
+        assert [r.text for r in parse("watch.run")] == ["Run started."]
         # Both HTTP streams are closed. Let the worker finish before restarting the server.
         assert phone.post(path, json=body).json() == launch.json()
         Path("release").touch()
@@ -150,6 +170,12 @@ def check(mode):
             ).status_code
             == 204
         )
+    final = reopen()
+    assert final == reopen() and final[: len(first)] == first
+    assert len(first) == len(seen) and len(final) == len(seen + rows)
+    print(mode, "Athar after restart", final)
+    assert [r.text for r in parse("watch.run")] == ["Run started.", "Run completed."]
+    assert final == ["hexagon." + row["type"] for row in seen + rows]
     assert Path("writes").read_text() == "edit\n"
     subprocess.run(
         [

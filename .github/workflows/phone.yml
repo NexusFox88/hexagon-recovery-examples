@@ -2,7 +2,7 @@ name: Phone reconnect
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, verify/phone-diagnostics]
     paths:
       - '.github/workflows/phone.yml'
       - 'phone/**'
@@ -51,6 +51,18 @@ jobs:
           ref: e9f5d160f4e65a1ba24a2b6ab312ee56bdb28f6f
           path: mobile
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/athar
+          ref: 928899003e71c681cecf912918db51b3bd2c2823
+          path: debugger
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/backchannel
+          ref: 4b6b7e9f651dd36a6b10fa7b7aaa0518751456db
+          path: viewer
+          persist-credentials: false
       - name: Install pinned backend dependencies and run the route tests
         working-directory: mobile
         run: |
@@ -82,4 +94,4 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           unset DATABASE_URL
-          python phone/check.py
+          PYTHONPATH="$PWD/debugger/src:$PWD/viewer/src" python phone/check.py

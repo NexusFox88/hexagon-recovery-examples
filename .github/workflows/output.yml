@@ -2,7 +2,7 @@ name: Output gate
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, verify/phone-diagnostics]
     paths:
       - '.github/workflows/output.yml'
       - 'output-gate/**'
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/athar
-          ref: 0c4ea0f5b19cfffa2726766d2b05bcac48129dc0
+          ref: 928899003e71c681cecf912918db51b3bd2c2823
           path: debugger
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

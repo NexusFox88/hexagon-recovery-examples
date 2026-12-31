@@ -26,3 +26,15 @@ The test exercises both route names with scripted responses in place of the
 ReAct and Claude Code handlers. The DevPilot bridge, authorization dependency,
 Hexagon SDK, PostgreSQL and file writes are real. A backend crash in the middle
 of an edit requires separate reconciliation.
+
+## Inspect the same run from two other readers
+
+At the disconnect, [Athar](https://github.com/Abdur-Rafay-AR/athar/pull/7)
+has a tool call and no result. We close its SQLite connection. On reopening,
+the next node should identify the tool result. Reading again should leave
+six nodes in total, with no prompt or tool payload.
+
+[Backchannel](https://github.com/yuri-rod/backchannel/pull/2) reads that same
+run. The DevPilot bridge doesn't publish any messages for phone display, so
+the only two lines it can show are “Run started.” and “Run completed.”
+The workflow pins the three proposals independently.
