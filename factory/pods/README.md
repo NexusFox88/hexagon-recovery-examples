@@ -1,0 +1,36 @@
+# Did the board already send this item to Kubernetes?
+
+The dispatcher dies immediately after the API server accepts a Pod. A replacement
+process has the board item and the attempt number, but no Pod UID. Starting a
+second worker here would give two processes a chance to edit the same revision.
+
+## Try it
+
+Fork this repo and run **Actions → Board Pods → Run workflow** on main. The
+workflow builds a worker image and a disposable kind cluster on Ubuntu. Look at
+the job summary for three different Pod UIDs and three Git commits.
+
+| Board action | Expected result |
+| --- | --- |
+| Start | A scripted cart edit drops the quantity. The check fails. The replacement dispatcher finds the original Pod by name. |
+| Repair | kube-coder allows one more attempt. A new Pod receives the failed commit and fixes the subtotal. Delivering that request twice returns the same receipt. |
+| Send back | A new board run adds a regression test on top of the repair. The accepted tip must reach the delivery branch in a temporary bare repository. |
+| Exit before sending a different item | The claim exists but no Pod can be found. The result stays unknown. A retry must not invent a fourth worker. |
+
+The dispatcher records attempts through the Hexagon Python SDK. The workflow pins
+[kube-coder](https://github.com/imran31415/kube-coder/tree/4bfccac225c487e144f89766593ff47e166ef845/charts/workspace)
+for board identity, retry decisions and the check registry. The worker runs the
+fixture's actual checks. A failed check is a valid worker result, so all three
+Pods should reach Succeeded with zero container restarts.
+
+## Scope
+
+Only use this with the bundled, trusted fixture in an empty cluster. A short-lived
+dispatcher identity can create Pods and ConfigMaps in one namespace. The worker
+runs without a service account token. The job deletes the cluster on exit.
+
+The tiny Git bundles travel through a ConfigMap and the Pod log. Anyone with
+access to those can read the fixture. That shortcut depends on retained logs and
+a trusted cluster. For real repositories use private artifact storage with
+integrity checks and enforce workload admission policy. The edits here are
+scripted. The test exercises the board modules outside the upstream server.
