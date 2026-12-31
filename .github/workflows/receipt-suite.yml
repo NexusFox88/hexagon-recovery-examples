@@ -1,4 +1,4 @@
-name: Recusal remaining tests
+name: Recusal core on Python 3.12
 on:
   push:
     branches: [verify/receipts-312]
@@ -8,12 +8,16 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/recusal
-          ref: e98ef6f35e6597eaa7acaaa4a3d3f8d3098e3ff9
+          ref: a1378d4843cf4246f2084f2e48843d4b4ac1dfa4
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -22,22 +26,29 @@ jobs:
         run: |
           python -m pip install --require-hashes -r requirements/dev.txt
           python -m pip install --no-deps -e .
-      - run: ruff check .
-      - run: ruff format --check .
-      - run: mypy
-      - name: Collect the same core suite and overlap the first run by 1440 cases
+      - if: matrix.part == 0
+        run: ruff check .
+      - if: matrix.part == 0
+        run: ruff format --check .
+      - if: matrix.part == 0
+        run: mypy
+      - name: Run every test file in one of eight groups
+        env:
+          PART: ${{ matrix.part }}
         run: |
           python - <<'PYTHON'
-          import pytest
-          class Resume:
+          import os, pytest
+          class Group:
               @pytest.hookimpl(trylast=True)
               def pytest_collection_modifyitems(self, session, config, items):
-                  assert len(items) > 37440
-                  print(f"Collected {len(items)} items. Prior run reported 1-37440. Running 36001-{len(items)}.", flush=True)
-                  head = items[:36000]
-                  del items[:36000]
-                  config.hook.pytest_deselected(items=head)
-          raise SystemExit(pytest.main(["-q"], plugins=[Resume()]))
+                  files = sorted({i.nodeid.split("::")[0] for i in items})
+                  selected = set(files[int(os.environ["PART"])::8])
+                  keep, skip = [], []
+                  for item in items:
+                      (keep if item.nodeid.split("::")[0] in selected else skip).append(item)
+                  assert len(keep) and len(skip) + len(keep) == len(items)
+                  print(f"Running {len(keep)} of {len(items)} tests from {len(selected)} files", flush=True)
+                  items[:] = keep
+                  config.hook.pytest_deselected(items=skip)
+          raise SystemExit(pytest.main(["-q"], plugins=[Group()]))
           PYTHON
-      - name: Repeat the new example checks in a core-only installation
-        run: pytest -q tests/test_examples_readme_index.py tests/test_langgraph_receipts.py
