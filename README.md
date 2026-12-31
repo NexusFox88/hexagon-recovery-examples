@@ -4,6 +4,7 @@ What can a reader recover after it loses the connection? These tests use a local
 
 | Start here | What to watch for |
 | --- | --- |
+| [Stepwise restart](stepwise/) | A patch fails a boundary test while the workflow is down. Can the next process recover a repair or a rejection? |
 | [Late readers](observers/) | Does a snapshot change when a worker fails later? Does an old patch review ring twice? |
 | [Run readers](readers/) | What can a phone see after a restart? Which failed command can a debugger identify without the task logs? |
 | [Phone reconnect](phone/) | The phone disconnects before the delivery fee edit. Can it recover the result without making the edit twice? |
