@@ -52,9 +52,11 @@ jobs:
           persist-credentials: false
       - name: Test the flow before installing the optional SDK
         run: |
-          python -m pip install uv==0.8.17
+          # review_shop.py resolves the Python symlink when creating the runner task.
+          python -m pip install uv==0.8.17 pytest
           cd step
-          uv sync --frozen --python 3.12
+          uv sync --frozen --python "$(command -v python)"
+          .venv/bin/python -c 'from pathlib import Path; import subprocess, sys; subprocess.run([Path(sys.executable).resolve(), "-m", "pytest", "--version"], check=True)'
           .venv/bin/python -c 'from importlib.util import find_spec; assert find_spec("hexagon") is None'
           .venv/bin/python -m pytest -q tests/test_{hexagon_extension,poll_executor,poll_eval,restart_recovery,extensions}.py
           uv pip install --python .venv/bin/python -r ../requirements-sdk.txt
