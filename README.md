@@ -7,6 +7,7 @@ What can a reader recover after it loses the connection? These tests use a local
 | [Booking desk](reservations/) | Railtracks rejects two calls. Which customer still has a booking? |
 | [Quote replay](https://github.com/NexusFox88/monorepo/tree/496a7558c97cc263bd9b7d1459c5af43b1abad1c/examples/own-agent-framework) | Can a second process read the cheapest quote without contacting the providers again? |
 | [Brief citations](https://github.com/NexusFox88/execscout-data/blob/4b147f84cb983f4cdaebc50ffffa6f879e334e55/examples/mcp_langchain.py) | Does a saved ExecScout brief still have its source links after the MCP adapter is uninstalled? |
+| [Board dispatch](factory/) | The same board item gets a duplicate start, a check retry and a reviewer send-back. Which ones should the queue accept? |
 | [Refunds](refunds/) | The refund committed and the worker died. How many writes does its replacement send? |
 | [Symphony](symphony/) | A worker loses its start receipt. Can another find the same job without a second POST? |
 | [Amber and AURA](adapters/) | A second process reopens an order report and a denied parcel redirect. |
