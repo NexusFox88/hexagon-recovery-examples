@@ -80,3 +80,12 @@ The adapter trusts the admin to check the evidence. This fixture owns
 the only writer. In a pool, fence every writer before confirming a
 stop. A missing receipt leaves the job open. A fresh job ID could
 repeat the edit.
+
+## Native ReAct history
+
+The phone workflow also runs `native.py` inside the pinned DevPilot test suite.
+It opens a native run, posts the same request to a new backend instance and
+checks both timelines. DevPilot records one tool call. Hexagon keeps its type
+and cursor. The private arguments stay in DevPilot. Changing the device or
+message fails before a second dispatch. The test uses the upstream scripted
+provider and an isolated control plane.

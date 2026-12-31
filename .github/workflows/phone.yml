@@ -2,7 +2,7 @@ name: Phone reconnect
 on:
   workflow_dispatch:
   push:
-    branches: [main, test/interrupted-worker, test/worker-exit]
+    branches: [main, test/native-run-replay, test/interrupted-worker, test/worker-exit]
     paths:
       - '.github/workflows/phone.yml'
       - 'phone/**'
@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/Hexagon
-          ref: 5493595606c1d8c923dc34a4becea31d84981d03
+          ref: 6fc8a052aa77f623332ccaa250cc6bd4f06054dd
           path: plane
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/Neo--DevPilot-Agent
-          ref: 5e73417d3f630f06a938e5f4d2ab5d237d52bd10
+          ref: d05dbb70050907a351f314e570260a851973edec
           path: mobile
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -105,6 +105,8 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           unset DATABASE_URL
+          cp phone/native.py mobile/tests/test_native_handoff.py
+          (cd mobile && python -m pytest -q tests/test_native_handoff.py)
           export TRACEPRESS_TELEMETRY=0 LITELLM_LOCAL_MODEL_COST_MAP=True
           export TRACEPRESS_PYTHON="$PWD/analytics/.venv/bin/python"
           PYTHONPATH="$PWD/debugger/src:$PWD/viewer/src" python phone/check.py
