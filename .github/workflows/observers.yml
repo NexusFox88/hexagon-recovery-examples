@@ -2,7 +2,7 @@ name: Observer checks
 on:
   workflow_dispatch:
   push:
-    branches: [main, verify/upstream-readers]
+    branches: [main]
     paths:
       - '.github/workflows/observers.yml'
       - 'observers/**'

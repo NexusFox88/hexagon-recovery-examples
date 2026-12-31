@@ -2,7 +2,7 @@ name: Expense replay
 on:
   workflow_dispatch:
   push:
-    branches: [main, verify/upstream-readers]
+    branches: [main]
     paths:
       - '.github/workflows/expenses.yml'
       - 'expenses/check.py'
