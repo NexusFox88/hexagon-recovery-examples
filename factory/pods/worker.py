@@ -3,9 +3,9 @@
 import base64
 import json
 import os
-from pathlib import Path
 import subprocess
 import tempfile
+from pathlib import Path
 
 import check_registry
 

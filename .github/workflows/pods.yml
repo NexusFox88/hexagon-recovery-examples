@@ -89,7 +89,9 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           unset DATABASE_URL
-          python factory/pods/check.py board-src/charts/workspace
+          config="$HEXAGON_DATA_DIR/dispatch.kubeconfig"
+          bash factory/pods/authorize.sh "$config"
+          KUBECONFIG="$config" python factory/pods/check.py board-src/charts/workspace
       - name: Check Pod identity and termination
         if: always()
         run: |

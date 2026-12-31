@@ -3,9 +3,9 @@
 import base64
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
@@ -58,7 +58,9 @@ def send(fault="none"):
         "request.json",
         fault,
     ]
-    proc = subprocess.run(cmd, stdout=subprocess.PIPE, text=True, timeout=200)
+    proc = subprocess.run(
+        cmd, stdout=subprocess.PIPE, text=True, timeout=200, check=False
+    )
     if fault != "none":
         assert proc.returncode == 75
         return None
@@ -78,7 +80,7 @@ def accept(result, changed):
 
 def main(workspace):
     sys.path.insert(0, str(workspace.resolve()))
-    from boards import runs, factory
+    from boards import factory, runs
 
     client = Hexagon.local()
     board = "demo-" + uuid4().hex[:10]
