@@ -58,3 +58,17 @@ own environments before any SDK install. It runs DevPilot's backend suite on
 Python 3.12 and 3.14 and TracePress's suite on 3.10 and 3.13. The workflow
 verifies the optional module is absent. These are independent checks on
 the pinned forks. Upstream maintainers control their own CI.
+
+## What if the laptop process dies after writing the file?
+
+The second case pauses the scripted tool after the file closes and before
+it reports the result. The test kills its own backend process, restarts
+the API with the same installation ID and sends the original request again.
+
+The file has changed once. The last recorded event is still the tool call.
+Both the phone and TracePress can see that event. Neither has a receipt
+for the write. The run still says `running` even though the worker is gone.
+
+Check the workspace before deciding what to do. Starting a different job
+with a new request ID could repeat the side effect. The test covers both
+ReAct and Claude Code routes and uses a scripted handler for each.

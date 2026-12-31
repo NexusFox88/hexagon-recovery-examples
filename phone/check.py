@@ -52,6 +52,9 @@ def serve(mode):
                 while not Path("release").exists():
                     await asyncio.sleep(0.05)
             await asyncio.to_thread(edit_file)
+            if Path("pause-after-write").exists():
+                Path("edited").touch()
+                await asyncio.sleep(60)
             yield 'data: {"type":"tool_result","content":"private fixture"}\n\n'
             yield 'data: {"type":"done"}\n\n'
             yield "data: [DONE]\n\n"
@@ -88,7 +91,7 @@ def backend(mode):
                     time.sleep(0.1)
             else:
                 raise TimeoutError("Server startup")
-            yield phone
+            yield phone, proc
     finally:
         proc.terminate()
         proc.wait(timeout=12)
@@ -104,7 +107,7 @@ def check(mode):
     body = {"message": "Fix the boundary at 500"}
     key = {"X-API-Key": os.environ["JARVIS_API_KEY"]}
     Path("shop.py").write_text("def fee(amount): return 0 if amount > 500 else 6\n")
-    with backend(mode) as phone:
+    with backend(mode) as (phone, _):
         assert phone.post(path, json=body).status_code == 401
         phone.headers.update(key)
         launch = phone.post(path, json=body)
@@ -157,7 +160,7 @@ def check(mode):
         else:
             raise TimeoutError("Detached worker did not finish")
 
-    with backend(mode) as phone:
+    with backend(mode) as (phone, _):
         phone.headers.update(key)
         assert phone.post(path, json=body).json() == launch.json()
         assert (
@@ -209,11 +212,54 @@ def check(mode):
         check=True,
     )
     os.environ["HEXAGON_INSTANCE_ID"] = str(uuid4())
-    with backend(mode) as other:
+    with backend(mode) as (other, _):
         assert other.get(view + "/events", headers=key).status_code == 404
     print(
         f"{mode}: disconnected before edit, 1 write, resumed 3 events, 204 at end, 409 on changed input, 404 across installations"
     )
+
+
+def crash_after_write(mode):
+    """Kill only our disposable backend, between the file write and its receipt."""
+    os.environ.update(
+        JARVIS_API_KEY=secrets.token_hex(32),
+        HEXAGON_INSTANCE_ID=str(uuid4()),
+        HEXAGON_BINDING_KEY=secrets.token_hex(32),
+    )
+    path = f"{ROOT}/{mode}/{uuid4()}"
+    body = {"message": "Fix the boundary at 500"}
+    key = {"X-API-Key": os.environ["JARVIS_API_KEY"]}
+    Path("shop.py").write_text("def fee(amount): return 0 if amount > 500 else 6\n")
+    Path("pause-after-write").touch()
+    with backend(mode) as (phone, proc):
+        phone.headers.update(key)
+        launch = phone.post(path, json=body)
+        assert launch.status_code == 202
+        run = launch.json()["run"]
+        view = f"{ROOT}/{run}/events"
+        Path("release").touch()
+        for _ in range(200):
+            if Path("edited").exists():
+                break
+            time.sleep(0.05)
+        else:
+            raise TimeoutError("No file write")
+        proc.kill()
+        assert proc.wait(timeout=10) != 0
+
+    Path("pause-after-write").unlink()
+    assert "amount >= 500" in Path("shop.py").read_text()
+    with backend(mode) as (phone, _):
+        phone.headers.update(key)
+        saved = phone.get(view).json()["events"]
+        assert saved[-1]["type"] == "agent.tool_call"
+        assert phone.post(path, json=body).json() == launch.json()
+        assert phone.post(path, json={"message": "Change it"}).status_code == 409
+        compare_snapshot(run, "running", saved)
+        assert phone.get(view).json()["events"] == saved
+        assert phone.get(view, params={"after": saved[-1]["id"]}).json()["events"] == []
+    assert Path("writes").read_text() == "edit\n"
+    print(mode, "Backend killed after write. One edit, no result, inspect before retrying.")
 
 
 if __name__ == "__main__":
@@ -226,3 +272,6 @@ if __name__ == "__main__":
             with TemporaryDirectory() as folder, chdir(folder):
                 os.environ["HOME"] = folder
                 check(mode)
+            with TemporaryDirectory() as folder, chdir(folder):
+                os.environ["HOME"] = folder
+                crash_after_write(mode)

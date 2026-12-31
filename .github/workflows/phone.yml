@@ -2,7 +2,7 @@ name: Phone reconnect
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, test/worker-exit]
     paths:
       - '.github/workflows/phone.yml'
       - 'phone/**'
