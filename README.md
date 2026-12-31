@@ -8,6 +8,7 @@ What can a reader recover after it loses the connection? These tests use a local
 | [Late readers](observers/) | Does a snapshot change when a worker fails later? Does an old patch review ring twice? |
 | [Run readers](readers/) | What can a phone see after a restart? Which failed command can a debugger identify without the task logs? |
 | [Phone reconnect](phone/) | The phone disconnects before the delivery fee edit. Can it recover the result without making the edit twice? |
+| [Local log import](logs/) | Can you search two quotes after importing one twice? Which fields reach the export? |
 | [Session turns](turns/) | Two delivery quotes in one conversation. Do the replies stay paired when one turn is imported twice? |
 | [Board Pods](factory/pods/) | The dispatcher dies right after Kubernetes accepts a Pod. Does the board start another worker? |
 | [Booking desk](reservations/) | Railtracks rejects two calls. Which customer still has a booking? |

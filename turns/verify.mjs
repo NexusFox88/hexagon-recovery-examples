@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const [plane, graph, python] = process.argv.slice(2).map(p => resolve(p));
+const [plane, project, python, checker] = process.argv.slice(2).map(p => resolve(p));
 const root = pathToFileURL(plane + '/');
 const load = file => import(new URL(file, root));
 const { openDatabase } = await load('modules/storage/database.js');
@@ -53,8 +53,8 @@ try {
     return row.id;
   }
   const ids = [await turn(499), await turn(500)];
-  const child = spawn(python, [fileURLToPath(new URL('verify.py', import.meta.url)), ...ids], {
-    cwd: graph, stdio: 'inherit',
+  const child = spawn(python, [checker ?? fileURLToPath(new URL('verify.py', import.meta.url)), ...ids], {
+    cwd: project, stdio: 'inherit',
     env: { HEXAGON_DATA_DIR: folder, PATH: process.env.PATH, HOME: folder,
       NO_PROXY: '127.0.0.1,localhost', FUSEKI_PORT: process.env.FUSEKI_PORT },
   });
