@@ -163,7 +163,16 @@ def check(mode):
             "run.completed",
         ]
         assert all(set(row) == {"id", "type"} for row in seen + rows)
-        assert phone.get(view + "/events").json()["events"] == seen + rows
+        # The stream saw the call. The phone closed before saving the last row.
+        history = seen + rows
+        saved = seen[:-1]
+        assert saved + rows != history
+        for prefix in (saved, []):
+            params = {"after": prefix[-1]["id"]} if prefix else {}
+            recovered = phone.get(view + "/events", params=params)
+            recovered.raise_for_status()
+            assert prefix + recovered.json()["events"] == history
+        print(mode, "Restored all six rows from a partial or empty timeline.")
         assert (
             phone.get(
                 view + "/stream", headers={"Last-Event-ID": rows[-1]["id"]}

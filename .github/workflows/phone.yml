@@ -48,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/Neo--DevPilot-Agent
-          ref: e9f5d160f4e65a1ba24a2b6ab312ee56bdb28f6f
+          ref: 1e3097eca01ceffd477701be20e9c02b138e4d02
           path: mobile
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

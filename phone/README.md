@@ -16,6 +16,9 @@ finishes, the test restarts the backend and checks the following.
 
 - The old cursor returns the tool result, the final reply and the completion
   event in order. Reading from the end returns HTTP 204.
+- Drop the last row saved on the phone, then clear its history entirely.
+  The first restore starts after the last row on disk. The second starts
+  from the beginning. Both must match all six events, in order.
 - The full history matches the two pieces exactly. The reader sees event
   IDs and types only.
 - Changed input under the original request ID returns HTTP 409. A different
