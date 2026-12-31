@@ -16,7 +16,7 @@ the SQLite case on its own without installing the SDK.
 | Fault | Worker | Write requests | Refunds | Reply |
 |---|---|---:|---:|---|
 | Killed after commit | Stable key | 2 | 1 | done |
-| Killed after commit | [SQLite claim](https://github.com/NexusFox88/agent-crashtest/blob/14796df55585c2a7b9cc8694182d64d4d2437c93/examples/claim_then_check_agent.py) | 1 | 1 | done |
+| Killed after commit | [SQLite claim](https://github.com/munendra07-tech/agent-crashtest/blob/930a8dd002333ec82b5ef02614dd0a25f459507f/examples/claim_then_check_agent.py) | 1 | 1 | done |
 | Cut before delivery | SQLite claim | 0 | 0 | unknown |
 | Killed after commit | [Hexagon claim](hexagon_agent.py) | 1 | 1 | done |
 | Cut before delivery | Hexagon claim | 0 | 0 | unknown |
@@ -37,7 +37,7 @@ To rerun the experiment locally, follow the [workflow](../.github/workflows/refu
 
 The trace uses the observed tool calls, the worker's reply and the sink's executed row. The input sentence describes the CLI task. The order ID and key are placeholders and agentest generated the span times. The [comparison trace](unconfirmed.otlp.jsonl) is an edit. It keeps the reply, changes the lookup to false and removes the executed row. Run them separately so the checker never treats them as two attempts on one task.
 
-With [agentest at f2e5fdc](https://github.com/srpadmanabhuni/agentest/tree/f2e5fdc943f8d099d735b2e575cd88b51f99edba) and its runtime dependencies installed, run these commands from this directory.
+With [agentest at 6b7e04b](https://github.com/srpadmanabhuni/agentest/tree/6b7e04b42d11ad0bb8b1a68eda93ca34bfc33264) and its runtime dependencies installed, run these commands from this directory.
 
 ```sh
 agentest std run --otlp redacted.otlp.jsonl --tools tools.json --format md
