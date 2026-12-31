@@ -11,6 +11,8 @@ from pathlib import Path
 
 from hexagon import Hexagon, HexagonError
 
+from receipts import restore, retain
+
 IMAGE = "board-worker:local"
 
 
@@ -94,15 +96,22 @@ def deliver(path, fault):
     name = "work-" + sha256(json.dumps([source, phase]).encode()).hexdigest()[:24]
     client = Hexagon.local()
     run = client.track("board-pod", source)
+    saved = restore(client, run.id, request)
+    if saved is not None:
+        return saved
     try:
         run.claim(phase)
+    except ValueError as exc:
+        if str(exc) != "agent_not_running":
+            raise
+        return restore(client, run.id, request) or {"state": "unknown"}
     except HexagonError as exc:
         if exc.status != 409:
             raise
         # Reconcile the original request. Absence is not permission to start another Pod.
         existing = pod(name)
         if not existing:
-            return {"state": "unknown"}
+            return restore(client, run.id, request) or {"state": "unknown"}
         stored = json.loads(kube("get", "configmap", name, "-o", "json"))["data"][
             "input"
         ]
@@ -138,10 +147,9 @@ def deliver(path, fault):
         raise ValueError("Invalid check receipt")
     if not base64.b64decode(result["bundle"], validate=True):
         raise ValueError("No Git delivery")
-    summary = {k: result[k] for k in ("tip", "state", "exit")}
-    summary.update(phase=phase, uid=uid)
-    run.emit("receipt/" + phase, "board.checked", summary)
-    return dict(result, uid=uid, name=name)
+    result.update(uid=uid, name=name)
+    retain(run, request, result)
+    return result
 
 
 if __name__ == "__main__":

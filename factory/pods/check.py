@@ -166,6 +166,7 @@ def main(workspace):
         )
         assert proc.returncode == (75 if mode == "cut" else 0)
 
+    Path("repair-request.json").write_bytes(Path("request.json").read_bytes())
     verify("cut")
     assert record.read()["items"][row["id"]]["check_retries"] == 0
     assert not Path("repair.json").exists()
@@ -258,6 +259,10 @@ if __name__ == "__main__":
     if not __debug__:
         sys.exit("Run with assertions enabled")
     workspace = Path(sys.argv[1]).resolve()
-    with TemporaryDirectory() as tmp:
-        os.chdir(tmp)
+    if os.getenv("BOARD_PROOF_DIR"):
+        os.chdir(os.environ["BOARD_PROOF_DIR"])
         main(workspace)
+    else:
+        with TemporaryDirectory() as tmp:
+            os.chdir(tmp)
+            main(workspace)

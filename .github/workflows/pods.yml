@@ -2,7 +2,7 @@ name: Board Pods
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, verify/phone-diagnostics]
     paths:
       - '.github/workflows/pods.yml'
       - 'factory/pods/**'
@@ -91,7 +91,14 @@ jobs:
           unset DATABASE_URL
           config="$HEXAGON_DATA_DIR/dispatch.kubeconfig"
           bash factory/pods/authorize.sh "$config"
+          export BOARD_PROOF_DIR="$(mktemp -d)"
           KUBECONFIG="$config" python factory/pods/check.py board-src/charts/workspace
+          # Simulate GC as the fixture owner. The dispatcher cannot delete Pods.
+          name=$(jq -er '.name' "$BOARD_PROOF_DIR/repair.json")
+          [[ "$name" =~ ^work-[0-9a-f]{24}$ ]]
+          kubectl --context kind-board-demo -n board-proof delete pod "$name" --timeout=60s
+          kubectl --context kind-board-demo -n board-proof delete configmap "$name" --timeout=60s
+          KUBECONFIG="$config" python factory/pods/after_gc.py
       - name: Check Pod identity and termination
         if: always()
         run: |

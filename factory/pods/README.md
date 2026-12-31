@@ -27,6 +27,19 @@ and verify the repaired commit as attempt two. The server callbacks come from
 [the test harness](retry.py). The decision and retry mutation come from
 kube-coder.
 
+## Delete the worker before the next lookup
+
+The dispatcher writes the returned Git bundle and check result to a private
+directory, then commits the request and artifact digests in a `board.checked`
+event. The cluster owner deletes the repair Pod and its input ConfigMap. The
+dispatcher still has no delete permission.
+
+A [new process](after_gc.py) discards the board's copy and requests the repair
+again. It checks the original Pod UID, fetches the recovered Git bundle and
+verifies both commits. A changed request must fail. A damaged artifact must
+fail too. If it is missing, return `unknown` and leave the seven remaining
+Pod UIDs alone. This only covers results recorded before cleanup.
+
 ## Dispatch five items together
 
 Five workers start from the same accepted commit. Each adds a different cart
@@ -39,7 +52,7 @@ This is a scheduling check, not a throughput measurement.
 The dispatcher records attempts through the Hexagon Python SDK. The workflow pins
 [kube-coder](https://github.com/imran31415/kube-coder/tree/4bfccac225c487e144f89766593ff47e166ef845/charts/workspace)
 for board identity, retry decisions and the check registry. The worker runs the
-fixture's actual checks. A failed check is a valid worker result, so all three
+fixture's actual checks. A failed check is a valid worker result, so all eight
 Pods should reach Succeeded with zero container restarts.
 
 ## Scope
@@ -49,7 +62,7 @@ dispatcher identity can create Pods and ConfigMaps in one namespace. The worker
 runs without a service account token. The job deletes the cluster on exit.
 
 The tiny Git bundles travel through a ConfigMap and the Pod log. Anyone with
-access to those can read the fixture. That shortcut depends on retained logs and
-a trusted cluster. For real repositories use private artifact storage with
+access to those can read the fixture. The first read needs retained logs and
+a trusted cluster. Later reads depend on the private directory surviving. For real repositories use private artifact storage with
 integrity checks and enforce workload admission policy. The edits here are
 scripted. The test exercises the board modules outside the upstream server.
