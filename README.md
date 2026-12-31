@@ -12,6 +12,7 @@ What can a reader recover after it loses the connection? These tests use a local
 | [Refunds](refunds/) | The refund committed and the worker died. How many writes does its replacement send? |
 | [Symphony](symphony/) | A worker loses its start receipt. Can another find the same job without a second POST? |
 | [Amber and AURA](adapters/) | A second process reopens an order report and a denied parcel redirect. |
+| [Output gate](output-gate/) | A refund reply was blocked. Did the tool still run? Reopen the receipt in Athar. |
 | [Expense bot](expenses/) | The bot says it paid a claim. Test that statement against SQLite, then compare both runs in agentest. |
 | [Spiral](spiral/) | The start and finish land in different traces. Read a run twice and check that the second import adds nothing. |
 | [Octo](octo/) | Two tabs close at different offsets. The worker finishes with both tabs closed. |
