@@ -12,7 +12,7 @@ HERE = Path(__file__).resolve().parent
 def capture(crash, tmp):
     report = tmp / "refund.json"
     calls = tmp / "calls.json"
-    env = dict(os.environ, REFUND_EXAMPLES=str(crash / "examples"), REFUND_TRACE=str(calls))
+    env = dict(os.environ, REFUND_TRACE=str(calls))
     subprocess.run(
         [
             "crashtest", "run", "refunds", "--trials", "1", "--agent", str(HERE / "observe.py"),

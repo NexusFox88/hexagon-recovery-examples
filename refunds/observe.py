@@ -6,10 +6,8 @@ import sys
 from pathlib import Path
 from unittest.mock import patch
 
-from mcp import Client
-
-sys.path.insert(0, os.environ["REFUND_EXAMPLES"])
 from hexagon_agent import main
+from mcp import Client
 
 call_tool = Client.call_tool
 order = sys.argv[sys.argv.index("--order-id") + 1]

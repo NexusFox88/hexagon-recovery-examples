@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/receipts.yml'
+      - 'receipts/**'
 
 permissions:
   contents: read
@@ -47,7 +48,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/recusal
-          ref: e98ef6f35e6597eaa7acaaa4a3d3f8d3098e3ff9
+          ref: a1378d4843cf4246f2084f2e48843d4b4ac1dfa4
           path: gate
           persist-credentials: false
       - run: python -m pip install --require-hashes -r gate/requirements/adapter-langgraph.txt
@@ -76,14 +77,19 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           unset DATABASE_URL
-          cd gate
-          RECUSAL_TEST_LOCAL_RECEIPTS=1 python -m pytest -q tests/test_langgraph_receipts.py tests/test_examples_readme_index.py
-          run_id=$(python examples/langgraph_receipts.py --record)
-          python examples/langgraph_receipts.py --read "$run_id" > "$RUNNER_TEMP/rows.json"
+          (cd gate && python -m pytest -q tests/test_langgraph_receipts.py tests/test_examples_readme_index.py)
+          python -m unittest discover -s receipts
+          run_id=$(python receipts/replay.py --record gate)
+          python receipts/replay.py --read "$run_id" > "$RUNNER_TEMP/rows.json"
+          python receipts/replay.py --read "$run_id" > "$RUNNER_TEMP/again.json"
+          cmp "$RUNNER_TEMP/rows.json" "$RUNNER_TEMP/again.json"
           python - "$RUNNER_TEMP/rows.json" <<'PYTHON'
           import json, os, sys
           with open(sys.argv[1]) as source:
               rows = json.load(source)
+          actual = [(r["case"], r["decision"], r["reply"], r["committed"]) for r in rows]
+          if actual != [("normal", "defer", "success", True), ("over_limit", "deny", "error", False), ("late", "defer", "error", True)]:
+              raise ValueError("unexpected shop receipts")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
               print("| Case | Gate | Tool reply | Refund committed |", file=out)
               print("|---|---|---|---|", file=out)

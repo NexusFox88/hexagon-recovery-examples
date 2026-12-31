@@ -54,7 +54,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/agent-crashtest
-          ref: 86314176211391f0c189f7f472687220630a5775
+          ref: 14796df55585c2a7b9cc8694182d64d4d2437c93
           path: crash
           persist-credentials: false
       - run: python -m pip install PyYAML==6.0.3 -e './crash[dev]'
@@ -83,6 +83,5 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           unset DATABASE_URL
-          export CRASHTEST_EXAMPLE_HEXAGON_PYTHON="$(command -v python)"
-          (cd crash && python -m pytest -q tests/test_scenario_agent_restart.py -k hexagon)
+          (cd crash && python -m pytest -q tests/test_scenario_agent_restart.py tests/test_scenarios.py -k 'test_claim_survives_restart or test_claim_before_a_cut')
           python refunds/check.py crash agentest-src

@@ -30,12 +30,12 @@ reply. Nobody gets paid.
 ## Run locally
 
 From this repository's root, use Python 3.12 with an isolated local Hexagon
-control plane. Review the pinned [file adapter](https://github.com/NexusFox88/agentest/tree/cd8a9b41bb6fe7b9cca3b0069b4af29b20379a5b/examples/hexagon_import)
+control plane. Review the pinned [file adapter](https://github.com/NexusFox88/agentest/tree/e1c4172c8e62d819e0b4e3f66edc77d01452a323/examples/hexagon_import)
 before running it. The script writes eight test runs to the selected workspace.
 
 ```sh
 python -m pip install -r requirements-sdk.txt PyYAML==6.0.3
 git clone --branch examples/import-hexagon-tool-events https://github.com/NexusFox88/agentest.git agentest-src
-git -C agentest-src checkout --detach cd8a9b41bb6fe7b9cca3b0069b4af29b20379a5b
+git -C agentest-src checkout --detach e1c4172c8e62d819e0b4e3f66edc77d01452a323
 python expenses/check.py agentest-src
 ```

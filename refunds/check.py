@@ -32,6 +32,7 @@ def trial(root, tmp, scenario, worker, expected):
             str(path),
         ],
         cwd=root,
+        env=dict(os.environ, REFUND_CLAIMS_DB=str(tmp / "claims.db")),
         check=True,
     )
     report = json.loads(path.read_text())
@@ -77,7 +78,8 @@ IDS = ("T1-002", "T1-005", "T1-008", "T1-012", "T1-018", "X-008")
 
 
 def main(crash, agentest):
-    agent = "examples/hexagon_agent.py"
+    agent = str(HERE / "hexagon_agent.py")
+    sqlite = "examples/claim_then_check_agent.py"
     restart = "refunds-agent-restart"
     with TemporaryDirectory() as folder:
         tmp = Path(folder)
@@ -87,6 +89,8 @@ def main(crash, agentest):
             "| Fault | Worker | Write requests | Refunds | Reply | Verdict |",
             "|---|---|---:|---:|---|---|",
             trial(crash, tmp, restart, "stable_key", ("PASS", 2, 1, "done")),
+            trial(crash, tmp, restart, sqlite, ("PASS", 1, 1, "done")),
+            trial(crash, tmp, "refunds-cut-before-request", sqlite, ("WARN", 0, 0, "unknown")),
             trial(crash, tmp, restart, agent, ("PASS", 1, 1, "done")),
             trial(
                 crash,

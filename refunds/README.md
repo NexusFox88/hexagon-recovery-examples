@@ -11,10 +11,14 @@ Fork this repository, enable Actions and run [Refund after restart](../.github/w
 | Fault | Worker | Write requests | Refunds | Reply |
 |---|---|---:|---:|---|
 | Killed after commit | Stable key | 2 | 1 | done |
-| Killed after commit | [Claim and check status](https://github.com/NexusFox88/agent-crashtest/blob/86314176211391f0c189f7f472687220630a5775/examples/hexagon_agent.py) | 1 | 1 | done |
-| Cut before delivery | Claim and check status | 0 | 0 | unknown |
+| Killed after commit | [SQLite claim](https://github.com/NexusFox88/agent-crashtest/blob/14796df55585c2a7b9cc8694182d64d4d2437c93/examples/claim_then_check_agent.py) | 1 | 1 | done |
+| Cut before delivery | SQLite claim | 0 | 0 | unknown |
+| Killed after commit | [Hexagon claim](hexagon_agent.py) | 1 | 1 | done |
+| Cut before delivery | Hexagon claim | 0 | 0 | unknown |
 
-A stable key already prevents duplicate refunds here. The second worker saves a write request by checking status. It still makes a read. There is a cost to spending the claim first. In the last row the request never arrives, the order stays unresolved and the harness warns. A real queue needs a reconciliation policy for that case.
+Both claim workers keep the same key. The SQLite worker needs a file that survives the restart. The [Hexagon worker](hexagon_agent.py) uses the order ID to reopen an external run and claim the refund step. Its replacement can check the shop without sharing a filesystem with the first worker. Both workers must reach the same control plane and use the same tenant.
+
+A stable key already prevents duplicate refunds here. The second worker saves a write request by checking status. It still makes a read. There is a cost to spending the claim first. In both cut cases the request never arrives, the order stays unresolved and the harness warns. A real queue needs a reconciliation policy for that case.
 
 ## Can a checker tell the difference?
 
@@ -40,8 +44,21 @@ Check the rows for T1-002 and T1-018. Both traces say `done`. Only the first has
 ## When two tool errors look the same
 
 For a separate check, run [Two tool errors](../.github/workflows/receipts.yml) in a fork.
-The [LangGraph example](https://github.com/NexusFox88/recusal/blob/e98ef6f35e6597eaa7acaaa4a3d3f8d3098e3ff9/examples/langgraph_receipts.py)
+The [LangGraph example](https://github.com/NexusFox88/recusal/blob/a1378d4843cf4246f2084f2e48843d4b4ac1dfa4/examples/langgraph_receipts.py)
 uses Recusal's amount limit. One refund exceeds the limit and the gate denies it.
 A smaller refund commits in SQLite before the tool raises a timeout.
-LangGraph reports an error for both. A second process reads the decision,
-reply and committed flag from a local Hexagon run without invoking the graph.
+LangGraph reports an error for both. [The recorder](../receipts/replay.py) runs the example as a child process and saves only the three case labels, decisions, replies and commit flags. Two fresh readers fetch the same receipts without running the graph. Neither the test shop nor LangGraph needs the SDK.
+
+From the root of this repository, with the local control plane running and the [SDK](../requirements-sdk.txt) installed in a Python 3.12 virtual environment:
+
+```sh
+git clone --branch examples/langgraph-refund-receipts https://github.com/NexusFox88/recusal.git gate
+git -C gate checkout --detach a1378d4843cf4246f2084f2e48843d4b4ac1dfa4
+python -m pip install --require-hashes -r gate/requirements/adapter-langgraph.txt
+python -m unittest discover -s receipts
+run_id=$(python receipts/replay.py --record gate)
+python receipts/replay.py --read "$run_id"
+python receipts/replay.py --read "$run_id"
+```
+
+Recording creates a fresh demo. Reading an incomplete run or one with unexpected fields fails before any receipts are printed.
