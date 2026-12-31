@@ -4,6 +4,7 @@ What can a reader recover after it loses the connection? These tests use a local
 
 | Start here | What to watch for |
 | --- | --- |
+| [Phone reconnect](phone/) | The phone disconnects before the delivery fee edit. Can it recover the result without making the edit twice? |
 | [Board Pods](factory/pods/) | The dispatcher dies right after Kubernetes accepts a Pod. Does the board start another worker? |
 | [Booking desk](reservations/) | Railtracks rejects two calls. Which customer still has a booking? |
 | [Quote replay](https://github.com/NexusFox88/monorepo/tree/496a7558c97cc263bd9b7d1459c5af43b1abad1c/examples/own-agent-framework) | Can a second process read the cheapest quote without contacting the providers again? |
