@@ -27,3 +27,8 @@ action and no change to the shop's source file.
 The check exercises Agentling's state reader without launching Electron.
 It uses a local Git remote. No order leaves the fixture and no model or
 external account is required.
+
+[The component check](pal.mjs) passes the same SDK stream to dotpals.
+A patch waiting for review should leave the component in `waiting`.
+Rejecting it should leave the component in `idle`, with no success message.
+The test captures calls to the component's state setter without a browser.

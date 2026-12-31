@@ -30,6 +30,15 @@ ReAct and Claude Code handlers. The DevPilot bridge, authorization dependency,
 Hexagon SDK, PostgreSQL and file writes are real. A backend crash in the middle
 of an edit requires separate reconciliation.
 
+## Compare the phone with a snapshot
+
+[TracePress #107](https://github.com/Ziems/tracepress/pull/107) reads the same
+run through the Python SDK in a separate process. At the disconnect the phone
+has three events, ending at the tool call. Check each ID and type against
+[the snapshot](compare.py). After the restart, a second snapshot must match
+all six events. The workflow sets `TRACEPRESS_PYTHON` to the interpreter
+with the reader installed.
+
 ## Inspect the same run from two other readers
 
 At the disconnect, [Athar](https://github.com/Abdur-Rafay-AR/athar/pull/7)

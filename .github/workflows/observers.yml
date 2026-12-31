@@ -57,6 +57,12 @@ jobs:
           ref: 154e998ec1548ef0acd3bb3212f1b95a1801ddf8
           path: pet
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/dotpals
+          ref: 7db1fd3746edb2183c470b86d5a2ebfd17bb7a28
+          path: component
+          persist-credentials: false
       - name: Check the readers before installing their optional SDKs
         env:
           TRACEPRESS_TELEMETRY: "0"
@@ -66,9 +72,13 @@ jobs:
           (cd analytics && uv sync --locked --python 3.12 && uv run --locked pytest -q tests/test_hexagon.py)
           uv pip install --python analytics/.venv/bin/python -r requirements-sdk.txt
           (cd pet && npm test)
+          (cd component && node --test test/hexagon.test.js)
           curl -fsSL --retry 2 https://github.com/NexusFox88/Hexagon/releases/download/sdk-v0.2.0/hexagon-agent-sdk-0.2.0.tgz -o sdk.tgz
           echo "e822750189ba07f865d40ac23b46ee29987a9d261a577d2ba6769cef2ee6bdee  sdk.tgz" | sha256sum -c
           npm install --ignore-scripts --omit=dev --no-audit --no-fund --prefix pet "$PWD/sdk.tgz"
+          mkdir -p node_modules
+          ln -s "$PWD/component" node_modules/dotpals
+          ln -s "$PWD/pet/node_modules/hexagon-agent-sdk" node_modules/hexagon-agent-sdk
       - name: Run against a fresh local control plane
         env:
           DATABASE_URL: postgresql://postgres@127.0.0.1:5432/recovery

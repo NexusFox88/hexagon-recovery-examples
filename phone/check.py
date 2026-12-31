@@ -18,6 +18,18 @@ import httpx
 ROOT = "/api/v1/mobile/project/hexagon"
 
 
+def compare_snapshot(run, state, saved):
+    # Run the analysis stack separately from the mobile app's pinned environment.
+    if python := os.getenv("TRACEPRESS_PYTHON"):
+        subprocess.run(
+            [python, str(Path(__file__).with_name("compare.py")), run, state],
+            input=json.dumps(saved),
+            text=True,
+            check=True,
+            timeout=35,
+        )
+
+
 def edit_file():
     with Path("writes").open("a") as stream:
         stream.write("edit\n")
@@ -129,6 +141,7 @@ def check(mode):
                 db.conn.close()
 
         first = reopen()
+        compare_snapshot(run, "running", seen)
         Path("watch.run").write_text(run + "\n")
         assert [r.text for r in parse("watch.run")] == ["Run started."]
         # Both HTTP streams are closed. Let the worker finish before restarting the server.
@@ -165,6 +178,7 @@ def check(mode):
         assert all(set(row) == {"id", "type"} for row in seen + rows)
         # The stream saw the call. The phone closed before saving the last row.
         history = seen + rows
+        compare_snapshot(run, "completed", history)
         saved = seen[:-1]
         assert saved + rows != history
         for prefix in (saved, []):

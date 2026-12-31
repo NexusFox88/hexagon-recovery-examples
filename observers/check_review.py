@@ -79,6 +79,15 @@ def exercise(folder, example, pet):
         action = client.runner_actions(run.id)["actions"][-1]
         assert action["state"] == "review"
         expect("attention")
+
+        def inspect_pal(state):
+            sp.run(
+                ["node", str(Path(__file__).with_name("pal.mjs")), run.id, state],
+                check=True,
+                timeout=22,
+            )
+
+        inspect_pal("waiting")
         monitor.terminate()
         assert monitor.wait(timeout=12) == 0
         assert not list(state.iterdir())
@@ -92,6 +101,7 @@ def exercise(folder, example, pet):
         assert monitor.wait(timeout=12) == 0
         assert not list(state.iterdir())
         assert client.external_run(run.id)["state"] == "cancelled"
+        inspect_pal("idle")
         assert len(client.runner_actions(run.id)["actions"]) == 1
         assert (
             project / "shop/shipping.py"
