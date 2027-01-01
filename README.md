@@ -10,6 +10,7 @@ Run `python3 recovery050/trial.py` to see three different replies to the same re
 
 | Start here | What to watch for |
 | --- | --- |
+| [A2A sender receipts](a2a/#can-the-sender-account-for-each-attempt) | If a second send succeeds, can you still spot the first missing reply? |
 | [Two views in one app](stream-ownership/) | If you clear the second view, can the first one still reopen after row seven? |
 | [A seat booked after the checkpoint](agenthatch-timeout/) | Can AgentHatch finish a turn while a timed-out tool is still working? |
 | [Two identical cart lines](recovery050/#two-lamps-one-approval) | If two reviews resume in the other order, which lamp ships? |
