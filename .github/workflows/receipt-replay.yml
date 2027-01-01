@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: NexusFox88/Hexagon
-          ref: c898fd5f77be29f7b75f76f78d750973c3687ddf
+          ref: c2858b277d38628c6667a4e8984a68702ff4f9a0
           path: plane
           persist-credentials: false
       - uses: actions/checkout@v4
@@ -102,4 +102,5 @@ jobs:
           for version in 3.0.10 3.3.7; do
             echo "Agno $version"
             "$RUNNER_TEMP/agno-$version/bin/python" recovery050/invoice_retry.py
+            "$RUNNER_TEMP/agno-$version/bin/python" recovery050/agno_disconnect.py
           done

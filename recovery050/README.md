@@ -87,3 +87,20 @@ PYTHONPATH="$PWD/grow" python recovery050/readback.py
 ~~~
 
 This fixture assumes one writer, a closed attempt and a complete snapshot through second 13. The identifiers in the source trace were abbreviated. A production adapter still needs authenticated destination reads, stable normalization, all relevant pages, proof that no writer is pending and an unambiguous link to the attempt. An empty page cannot prove non-delivery. This exercises Growovo's claim functions, not a live channel or its successor Adovo.
+
+## Does a tool exception trigger the retry by itself?
+
+[The follow-up on Agno #10366](https://github.com/agno-agi/agno/issues/10366#issuecomment-8068978552) asks what happens if the payment commits and the connection drops before the tool can return. Run the same Agno environment as above.
+
+~~~sh
+python recovery050/agno_disconnect.py
+~~~
+
+[The test](agno_disconnect.py) uses two independent loopback servers. The bank commits to SQLite and drops its first response. The model receives the tool error. Vary only the next model response, with one agent retry available.
+
+| Next model response | Tool invocations | Bare POSTs | Guarded POSTs |
+| --- | --- | --- | --- |
+| HTTP 200, end turn | 1 | 1 | 1 |
+| HTTP 500 once, then request the tool again | 2 | 2 | 1 |
+
+A completed turn can still leave the payment unresolved. In the first row the host explicitly reconciles the pending receipt after the turn. In the second, the retried tool reads the original ID. Only the two released versions listed above were tested. No proposed framework patch was applied.
