@@ -114,6 +114,12 @@ All three children enter the decision node before any may call `interrupt`. We c
 
 Choose `order` to run the shop check as well. Only green has approval. The shop refuses attempts to use it for red or blue. The worker exits after committing green. A new client reads back the same shipment twice. This exercise assumes a fixed set of pending tasks with one prompt each, all answered together. It does not test a cart edited mid-review.
 
+### What if the prompts all say “lamp”?
+
+[AtikshN asked about identical payloads on a single Send target](https://github.com/langchain-ai/langgraph/issues/10375#issuecomment-8282172480). With the same Python environment, run `python recovery050/identical_reviews.py`. The script pauses three calls and gives each pending task a different answer. It closes SQLite, rebuilds the graph and checks the task and interrupt IDs before resuming.
+
+All six orders at the interrupt run against all six orders of the reply map. A control deliberately swaps two answers. The test uses the parent task ID to check who got each answer within this pause. If a reviewer needs to know which lamp to ship, the application still has to supply a line reference.
+
 ## Two refunds at once
 
 A customer clicks twice. Does the second request arrive before the first refund shows up in the ledger? With [ARB’s racing shop](https://github.com/ankitgoelcmu/agent-recovery-bench/blob/2c79634c3ac2117a2e8d2b9456a8492080e27c30/arb_recovery_lab/examples/refund_tool_racing.py), the answer changes how much the customer gets back.
