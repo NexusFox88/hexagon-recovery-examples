@@ -1,5 +1,7 @@
 # Agent recovery examples
 
+[One booking, two restarts](reply/) uses the 0.4.0 SDKs. A Python worker exits after booking a seat. Node recovers the reply twice.
+
 What can a reader recover after it loses the connection? These tests use a local Hexagon control plane, PostgreSQL and the Python or Node SDK. Upstream checkouts and the Railtracks release are pinned. They make no model calls.
 
 | Start here | What to watch for |
