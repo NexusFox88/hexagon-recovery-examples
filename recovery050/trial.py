@@ -112,6 +112,10 @@ def run_trial(case, root):
             check("late_order.py")
         if "agno" in cases:
             for version in ("3.0.10", "3.3.7"):
+                print(
+                    f"\nAgno {version}: expect a dropped connection and synthetic HTTP 500s. Compare payment counts.",
+                    flush=True,
+                )
                 path = root / ("agno-" + version)
                 run("uv", "venv", "--python", "3.12", path)
                 agent = path / "bin/python"
@@ -136,6 +140,24 @@ def run_trial(case, root):
         workspace("stop")
 
 
+def stopped(data):
+    # The workspace CLI retains service.pid after it verifies process exit.
+    if (data / "postgres/postmaster.pid").exists() or (
+        data / "quickstart.lock"
+    ).exists():
+        return False
+    try:
+        pid = int((data / "service.pid").read_text())
+        if pid <= 1:
+            return False
+        os.kill(pid, 0)
+    except (FileNotFoundError, ProcessLookupError):
+        return True
+    except (OSError, OverflowError, ValueError):
+        return False
+    return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("case", choices=[*SOURCES, "all"], nargs="?", default="payment")
@@ -156,10 +178,7 @@ def main():
         run_trial(case, root)
     finally:
         data = root / "home/.hexagon/sdk-workspace"
-        if any(
-            (data / p).exists()
-            for p in ("service.pid", "postgres/postmaster.pid", "quickstart.lock")
-        ):
+        if not stopped(data):
             raise SystemExit(f"Check service shutdown before removing {root}.")
         shutil.rmtree(root)
     print(f"Passed {case}. Removed the disposable workspace.")

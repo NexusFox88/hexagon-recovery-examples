@@ -77,6 +77,27 @@ class TrialTests(unittest.TestCase):
             self.exercise("agno")
         self.assertEqual(self.calls[-1][-1], "stop")
 
+    def test_exited_service_may_leave_a_pid_file(self):
+        (self.root / "service.pid").write_text("333")
+        with patch.object(os, "kill", side_effect=ProcessLookupError) as probe:
+            self.assertTrue(trial.stopped(self.root))
+            probe.assert_called_once_with(333, 0)
+
+    def test_live_missing_permission_or_invalid_pid_preserves_data(self):
+        pid = self.root / "service.pid"
+        pid.write_text("333")
+        with patch.object(os, "kill") as probe:
+            self.assertFalse(trial.stopped(self.root))
+            probe.side_effect = PermissionError
+            self.assertFalse(trial.stopped(self.root))
+        for invalid in ("", "-1", "invalid", "1"):
+            pid.write_text(invalid)
+            self.assertFalse(trial.stopped(self.root))
+
+    def test_workspace_lock_blocks_removal(self):
+        (self.root / "quickstart.lock").touch()
+        self.assertFalse(trial.stopped(self.root))
+
     def test_keep_data_when_database_is_still_running(self):
         def active(case, root):
             pid = root / "home/.hexagon/sdk-workspace/postgres/postmaster.pid"
