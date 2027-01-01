@@ -10,6 +10,7 @@ Run `python3 recovery050/trial.py` to see three different replies to the same re
 
 | Start here | What to watch for |
 | --- | --- |
+| [Two views in one app](stream-ownership/) | If you clear the second view, can the first one still reopen after row seven? |
 | [A seat booked after the checkpoint](agenthatch-timeout/) | Can AgentHatch finish a turn while a timed-out tool is still working? |
 | [Two identical cart lines](recovery050/#two-lamps-one-approval) | If two reviews resume in the other order, which lamp ships? |
 | [Order recovery](recovery050/orders.py) | Can LangGraph return the first order ID after the worker dies before its checkpoint? |

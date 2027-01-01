@@ -2,7 +2,7 @@ name: Stream ownership
 on:
   workflow_dispatch:
   push:
-    branches: [main, experiment/stream-ownership-0101]
+    branches: [main]
     paths:
       - 'stream-ownership/**'
       - '.github/workflows/stream-ownership.yml'
@@ -52,3 +52,22 @@ jobs:
             grep -F 'listener cursor changed in ["set", "clear", "set-only", "clear-only"]' overlap.log
             grep -F 'test result: FAILED. 0 passed; 1 failed' overlap.log
           done
+  views:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    strategy:
+      matrix:
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Check a shared key and separate keys
+        run: |
+          cp stream-ownership/views.mjs "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          npm install --prefix . --ignore-scripts --no-audit --no-fund @hexagon_ai/sdk@0.5.0
+          node views.mjs
