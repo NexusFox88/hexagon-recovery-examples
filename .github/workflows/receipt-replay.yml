@@ -2,14 +2,14 @@ name: Receipt and cursor recovery
 on:
   push:
     branches: [main, trial/replay-main]
-    paths: ['genkit-resume/**', 'dsh-approvals/**', 'eve-orders/**', 'recovery050/**', '.github/workflows/receipt-replay.yml']
+    paths: ['booking-timeout/**', 'genkit-resume/**', 'dsh-approvals/**', 'eve-orders/**', 'recovery050/**', '.github/workflows/receipt-replay.yml']
   workflow_dispatch:
     inputs:
       scenario:
         description: Which failure should the worker recover from?
         type: choice
         default: all
-        options: [all, payment, order, agno, harbour, readback, eve, approval, genkit]
+        options: [all, payment, order, agno, harbour, readback, eve, approval, genkit, booking]
 
 permissions:
   contents: read
@@ -99,6 +99,13 @@ jobs:
           path: eve-src
           sparse-checkout: packages/eve/src
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: env.SCENARIO == 'all' || env.SCENARIO == 'booking'
+        with:
+          repository: yinoni/verilays
+          ref: 4cb589fe2cdc91b8012260d1428a05049ddac81f
+          path: verilays-src
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
@@ -111,7 +118,18 @@ jobs:
         with:
           node-version: "24"
       - run: python -m pip install -r recovery050/requirements.txt
-        if: env.SCENARIO != 'agno' && env.SCENARIO != 'eve' && env.SCENARIO != 'approval' && env.SCENARIO != 'genkit'
+        if: env.SCENARIO != 'agno' && env.SCENARIO != 'eve' && env.SCENARIO != 'approval' && env.SCENARIO != 'genkit' && env.SCENARIO != 'booking'
+      - name: Check the booking worker without the SDK
+        if: env.SCENARIO == 'all' || env.SCENARIO == 'booking'
+        run: |
+          echo "$(pg_config --bindir)" >> "$GITHUB_PATH"
+          export PATH="$(pg_config --bindir):$PATH"
+          python -m venv "$RUNNER_TEMP/booking"
+          py="$RUNNER_TEMP/booking/bin/python"
+          "$py" -m pip install -r booking-timeout/requirements.txt
+          "$py" -c "import importlib.util as u; assert u.find_spec('hexagon') is None"
+          PYTHONPATH="$PWD/verilays-src" "$py" booking-timeout/run.py --bare
+          "$py" -m pip install hexagon-agent-sdk==0.5.0
       - name: Install the original and current Agno versions in isolation
         if: env.SCENARIO == 'all' || env.SCENARIO == 'agno'
         run: |
@@ -159,7 +177,7 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           case "$SCENARIO" in
-            all|readback|payment|order|harbour|agno|eve|approval|genkit) ;;
+            all|readback|payment|order|harbour|agno|eve|approval|genkit|booking) ;;
             *) exit 2 ;;
           esac
           echo '## Recovery checks' >> "$GITHUB_STEP_SUMMARY"
@@ -176,6 +194,7 @@ jobs:
             fi
             echo "::endgroup::"
           }
+          run_case booking 'Verilays / overlapping bookings and a lost reply' env PYTHONPATH="$PWD/verilays-src" "$RUNNER_TEMP/booking/bin/python" booking-timeout/run.py
           run_case genkit 'Genkit / two child snapshots and one bank receipt' node genkit-resume/run.mjs
           run_case approval 'DSH session repair and a ticket approval across worker exits' node dsh-approvals/restart.mjs
           run_case eve 'Eve / changes to call ID after a committed order' node eve-orders/run.mjs
