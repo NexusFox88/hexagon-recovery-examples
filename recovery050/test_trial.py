@@ -71,6 +71,14 @@ class TrialTests(unittest.TestCase):
         )
         self.assertEqual(self.calls[-1][-1], "stop")
 
+    def test_order_checks_line_identity_before_recovery(self):
+        self.exercise("order")
+        self.assertEqual(
+            [Path(a[1]).name for a in self.calls if a[1].endswith(".py")],
+            ["parallel_reviews.py", "approved_lines.py", "orders.py", "late_order.py"],
+        )
+        self.assertEqual(self.calls[-1][-1], "stop")
+
     def test_early_failure_skips_start(self):
         self.fail = "fetch"
         with self.assertRaises(subprocess.CalledProcessError):

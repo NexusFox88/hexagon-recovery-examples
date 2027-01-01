@@ -153,6 +153,8 @@ def run_trial(case, root):
             check("lab_refund.py")
             check("refund_overlap.py", source="bench")
         if "order" in cases:
+            check("parallel_reviews.py")
+            check("approved_lines.py")
             check("orders.py")
             check("late_order.py")
         if "agno" in cases:

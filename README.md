@@ -8,6 +8,7 @@ From this checkout, run `python3 recovery050/trial.py` to see three different re
 
 | Start here | What to watch for |
 | --- | --- |
+| [Two identical cart lines](recovery050/#two-lamps-one-approval) | If two reviews resume in the other order, which lamp ships? |
 | [Order recovery](recovery050/orders.py) | Can LangGraph return the first order ID after the worker dies before its checkpoint? |
 | [Booking timeout](booking-timeout/) | The only row we found matches the room and time. Whose booking is it? |
 | [Mastra reconnect](mastra-reconnect/) | The parcel shipped in a second tab. Why does the first tab still show a pending approval? |

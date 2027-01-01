@@ -31,7 +31,7 @@ Pass `order`, `agno`, `harbour`, `readback` or `all` after the script name to ch
 
 | Scenario | What to look for |
 | --- | --- |
-| `order` | The shop has one row and the graph gets the original ID after both failures. |
+| `order` | [Which lamp did the customer approve?](#two-lamps-one-approval) Then check the order ID. The shop has one row and the graph gets the original ID after both failures. |
 | `payment` | A fourth lookup resolves the payment. Then [compare refunds from two overlapping requests](#two-refunds-at-once). |
 | `agno` | Compare a model error, a lost bank response and a cancelled caller on Agno 3.0.10 and 3.3.7. |
 | `harbour` | Two builds both have a line one. A relay restart preserves both. |
@@ -44,6 +44,31 @@ Pass `order`, `agno`, `harbour`, `readback` or `all` after the script name to ch
 For `order`, `payment` and `all`, open **Agent Failure Lab without the SDK** to check the original tests and safe scenarios in their own locked environment. The separate **replay** job uses the same [Lab revision](https://github.com/NexusFox88/agent-failure-lab/tree/09581def4ff523516b8173ca0d26f5b44e45c50c) with the SDK installed. Both jobs run in your fork.
 
 The workflow needs no secrets. It uses the Lab fork with the proposed lookup, a released Bench grader with an upstream case, and pinned host checkouts. These are external experiments. The host projects don't need to install Hexagon to run their own tests.
+
+## Two lamps, one approval
+
+A customer has two identical lamps in the cart. They approve the left line and decline the right one. Both prompts say "Approve one lamp?" If the second review starts first on resume, which lamp ships?
+
+[Run the graph by itself](parallel_reviews.py) in a clean Python 3.12 environment. It needs no Hexagon installation or model key.
+
+```sh
+python -m pip install langgraph==1.3.6 langgraph-checkpoint==4.4.2
+python recovery050/parallel_reviews.py
+```
+
+The test uses the same compiled child twice, an in-memory checkpointer and two distinct interrupt IDs. An event gate changes the order of entry on resume. With one parent calling both children in `asyncio.gather`, the approval moves to the right line. With two named parent tasks, each calling the child once, the approval stays on the left. The second version gets each interrupt ID from the corresponding pending task by name.
+
+| Parent tasks | First on resume | Approved line |
+| --- | --- | --- |
+| One | Left | Left |
+| One | Right | Right (wrong) |
+| Two | Left or right | Left |
+
+This is a fixed two-line control for [LangGraph #10375](https://github.com/langchain-ai/langgraph/issues/10375) and the [identical-input case](https://github.com/langchain-ai/langgraph/issues/10375#issuecomment-8269496601). It checks the behavior of the pinned release. If the one-task result changes on upgrade, inspect it before changing the expectation.
+
+For the [shop test](approved_lines.py), choose `order` above. The shop keeps its own decisions. A swapped pair authorizes zero shipments. With the correct mapping, the writer commits one shipment and its receipt in SQLite, then exits before confirming the write to Hexagon. A new client reads the original reply twice. There is one shipment for the left line and none for the right.
+
+This fixture has one cart and immutable decisions. In an app, scope each line to its tenant, cart and approved revision. Check permission inside the write transaction. An operation receipt can answer whether that line shipped. It cannot tell you which prompt a person meant to approve.
 
 ## Two refunds at once
 
