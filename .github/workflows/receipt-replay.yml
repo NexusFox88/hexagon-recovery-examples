@@ -144,4 +144,5 @@ jobs:
             py="$RUNNER_TEMP/agno-$version/bin/python"
             run_case agno "Agno $version / model fails after charge" "$py" recovery050/invoice_retry.py
             run_case agno "Agno $version / bank closes the socket" "$py" recovery050/agno_disconnect.py
+            run_case agno "Agno $version / cancel arun after commit" "$py" recovery050/agno_cancel.py
           done

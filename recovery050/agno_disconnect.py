@@ -56,11 +56,15 @@ class Bank(BaseHTTPRequestHandler):
                 "INSERT INTO payments VALUES (?)", (json.dumps(row),)
             ).lastrowid
         if index == 1:
+            self.after_commit()
             self.close_connection = True
             return
         self.send_response(200)
         self.end_headers()
         self.wfile.write(row["reply"].encode())
+
+    def after_commit(self):
+        """Allow the async trial to hold the socket after the first commit."""
 
 
 @contextmanager

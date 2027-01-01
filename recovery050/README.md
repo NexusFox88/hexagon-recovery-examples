@@ -19,7 +19,7 @@ The important assertion compares the reply on call-1 to the first saved order. T
 | --- | --- |
 | `order` | The shop has one row and the graph gets the original ID after both failures. |
 | `payment` | A cached retry breaches the approval rule. The fourth lookup resolves the payment without another submission. |
-| `agno` | Compare model errors with a lost bank response on Agno 3.0.10 and 3.3.7. |
+| `agno` | Compare a model error, a lost bank response and a cancelled caller on Agno 3.0.10 and 3.3.7. |
 | `harbour` | Two builds both have a line one. A relay restart preserves both. |
 | `readback` | Only one of eight local snapshots establishes the original comment ID. |
 | `all` | Run every check in the same disposable workspace. |
@@ -121,3 +121,15 @@ python recovery050/agno_disconnect.py
 | HTTP 500 once, then request the tool again | 2 | 2 | 1 |
 
 A completed turn can still leave the payment unresolved. In the first row the host explicitly reconciles the pending receipt after the turn. In the second, the retried tool reads the original ID. Only the two released versions listed above were tested. No proposed framework patch was applied.
+
+## What if the caller leaves before the bank replies?
+
+[Cancel the first caller](agno_cancel.py) after the bank commits the invoice. A second Agno agent opens the same invoice with a fresh tool call ID. Both agents have automatic retries turned off.
+
+~~~sh
+python recovery050/agno_cancel.py
+~~~
+
+The first `arun` raises `CancelledError` while the payment thread is still waiting. The test releases the socket and waits for that thread to exit. A plain resubmission produces two payments. With the same invoice ID and operation ID, the second agent reads the original receipt. Check for `POSTs=1, payments=1, original receipt=True`.
+
+The host decides whether to reopen the invoice. This is an explicit second request. Cancelling a coroutine that awaits `asyncio.to_thread` leaves the synchronous writer running. Keep the authorization with the invoice and reconcile before offering another charge. The test bank uses SQLite on loopback and both model responses are scripted.
