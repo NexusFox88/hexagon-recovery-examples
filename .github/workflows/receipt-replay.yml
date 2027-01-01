@@ -56,8 +56,14 @@ jobs:
         with:
           node-version: "24"
       - run: python -m pip install -r recovery040/requirements.txt
+      - name: Install the original and current Agno versions in isolation
+        run: |
+          for version in 3.0.10 3.3.7; do
+            python -m venv "$RUNNER_TEMP/agno-$version"
+            "$RUNNER_TEMP/agno-$version/bin/python" -m pip install "agno==$version" openai==3.16.2 hexagon-agent-sdk==0.4.0
+          done
       - run: npm ci --prefix plane --no-audit --no-fund
-      - name: Run three integrations against one disposable local control plane
+      - name: Run recovery checks against one disposable local control plane
         env:
           DATABASE_URL: postgresql://postgres@127.0.0.1:5432/hexagon_test
           HOST: 127.0.0.1
@@ -86,3 +92,7 @@ jobs:
           python recovery040/payment.py
           python recovery040/orders.py
           python recovery040/harbour.py harbour
+          for version in 3.0.10 3.3.7; do
+            echo "Agno $version"
+            "$RUNNER_TEMP/agno-$version/bin/python" recovery040/invoice_retry.py
+          done

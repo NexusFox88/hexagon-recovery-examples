@@ -40,3 +40,18 @@ Three reads pass the 30 standard cases. [One extra case](https://github.com/anki
 [Harbour #39](https://github.com/mughr4m/harbour/issues/39) needs a run cursor across version logs. [harbour.py](harbour.py) uses a Go test overlay to create and read two actual Harbour logs. Just the line numbers leave the Go fixture. The relay uses stable version slots and line numbers as source keys, then dies after its second append. A new relay reads both logs from the start. One reader holds a snapshot while another reconnects. Every saved cursor is checked against the exact expected suffix.
 
 This exercises an external relay over closed logs. The test fixes version order in advance. It cannot reconstruct the original chronology of concurrent builds. Live ordering, retention gaps, access control and durability under power loss remain separate questions for the native stream. The Go fixture is GPL-3.0-only as marked.
+
+## What if the tool succeeded and the next model call failed?
+
+[invoice_retry.py](invoice_retry.py) follows [FurkhanShaikh's Agno #10366](https://github.com/agno-agi/agno/issues/10366). A local scripted HTTP endpoint asks for the same approved charge with three different call IDs. Each tool returns normally. The next model call fails with HTTP 500 on the first two attempts. On the third, the model either fails again or finishes. Client retries are off.
+
+In both endings, bare execution charges three times. With the guard, all three tool responses carry the first receipt and the ledger has one charge. A second authorization for exactly the same amount creates a second charge. This tests one approved action per job. A workflow with several approvals must allocate a stable operation ID per approval before it calls the model. Neither the model's call ID nor the amount identifies an approval.
+
+Run in a separate Python 3.12 environment with a disposable local plane. HTTP 500 messages in the output are intentional.
+
+~~~sh
+python -m pip install agno==3.3.7 openai==3.16.2 hexagon-agent-sdk==0.4.0
+python recovery040/invoice_retry.py
+~~~
+
+Repeat with agno==3.0.10 for the version in the original report. The model is scripted. No live card, payment service or model account is involved.
