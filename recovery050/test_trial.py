@@ -1,5 +1,6 @@
 """Lifecycle tests. No downloads or services."""
 
+import io
 import os
 import subprocess
 import sys
@@ -19,7 +20,7 @@ class TrialTests(unittest.TestCase):
         self.calls = []
         self.fail = None
 
-    def command(self, args, *, env, cwd, check):
+    def command(self, args, *, env, cwd, check, capture_output, text):
         argv = [str(a) for a in args]
         self.assertTrue(check)
         self.assertEqual(env["HOME"], str(self.root / "home"))
@@ -33,7 +34,18 @@ class TrialTests(unittest.TestCase):
             )
         self.calls.append(argv)
         if self.fail and any(a.endswith(self.fail) for a in argv):
-            raise subprocess.CalledProcessError(42, argv)
+            raise subprocess.CalledProcessError(
+                42, argv, stderr="failed to start" if capture_output else None
+            )
+        return subprocess.CompletedProcess(
+            argv, 0, "configure a cloud connection\n", ""
+        )
+
+    def test_local_start_hides_unrelated_cloud_instructions(self):
+        with patch("sys.stdout", new_callable=io.StringIO) as output:
+            self.exercise("payment")
+        self.assertNotIn("cloud connection", output.getvalue())
+        self.assertIn("Starting a private API", output.getvalue())
 
     def exercise(self, case):
         with (
@@ -67,8 +79,12 @@ class TrialTests(unittest.TestCase):
 
     def test_stop_after_failed_start(self):
         self.fail = "start"
-        with self.assertRaises(subprocess.CalledProcessError):
+        with (
+            patch("sys.stderr", new_callable=io.StringIO) as errors,
+            self.assertRaises(subprocess.CalledProcessError),
+        ):
             self.exercise("readback")
+        self.assertIn("failed to start", errors.getvalue())
         self.assertEqual(self.calls[-1][-1], "stop")
 
     def test_stop_after_failed_check(self):

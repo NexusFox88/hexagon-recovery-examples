@@ -50,8 +50,36 @@ def run_trial(case, root):
         for key in ("GOMODCACHE", "GOCACHE"):
             env[key] = subprocess.check_output(["go", "env", key], text=True).strip()
 
-    def run(*cmd, cwd=root, **extra):
-        subprocess.run(cmd, check=True, cwd=cwd, env={**env, **extra})
+    def run(*cmd, cwd=root, output=None, **extra):
+        try:
+            result = subprocess.run(
+                cmd,
+                check=True,
+                cwd=cwd,
+                env={**env, **extra},
+                capture_output=bool(output),
+                text=True,
+            )
+        except subprocess.CalledProcessError as exc:
+            if output:
+                print(exc.stdout or "", end="")
+                print(exc.stderr or "", file=sys.stderr, end="")
+            raise
+        if output == "agno":
+            # Expected model failures can generate hundreds of traceback lines.
+            lines = [
+                line
+                for line in result.stdout.splitlines()
+                if line.startswith(
+                    (
+                        "agent failed protected",
+                        "agent completed protected",
+                        "tool EOF,",
+                        "cancel=",
+                    )
+                )
+            ]
+            print("\n".join(lines) if lines else result.stdout + result.stderr)
 
     for name in dict.fromkeys(["plane"] + [n for c in cases for n in SOURCES[c]]):
         repo, ref = REPOS[name]
@@ -97,10 +125,26 @@ def run_trial(case, root):
             *args,
             HEXAGON_DATA_DIR=str(data),
             PYTHONPATH=str(root / source),
+            output="agno" if python != py else None,
         )
 
     def workspace(action):
-        run("npm", "run", "--silent", "workspace", "--", action, cwd=plane)
+        print(
+            "Starting a private API and PostgreSQL"
+            if action == "start"
+            else "Stopping the private workspace",
+            flush=True,
+        )
+        run(
+            "npm",
+            "run",
+            "--silent",
+            "workspace",
+            "--",
+            action,
+            cwd=plane,
+            output="workspace",
+        )
 
     try:
         workspace("start")
