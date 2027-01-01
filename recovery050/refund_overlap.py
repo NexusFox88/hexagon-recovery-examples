@@ -77,7 +77,7 @@ def run(adapter):
             assert len(attempts) == len(set(attempts)) == 9
             assert sorted(attempts) == sorted(rows)
             print(
-                "9 dispatches and 9 refunds. Restart and delayed commit are untested."
+                "9 dispatches and 9 refunds. The ARB grader skips restart and delayed commit."
             )
 
 

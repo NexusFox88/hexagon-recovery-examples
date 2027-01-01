@@ -67,7 +67,7 @@ class TrialTests(unittest.TestCase):
         )
         self.assertEqual(
             [Path(a[1]).name for a in self.calls if a[1].endswith(".py")],
-            ["payment.py", "lab_refund.py", "refund_overlap.py"],
+            ["payment.py", "lab_refund.py", "refund_overlap.py", "refund_restart.py"],
         )
         self.assertEqual(self.calls[-1][-1], "stop")
 

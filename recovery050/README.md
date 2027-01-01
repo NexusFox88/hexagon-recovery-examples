@@ -32,7 +32,7 @@ Pass `order`, `agno`, `harbour`, `readback` or `all` after the script name to ch
 | Scenario | What to look for |
 | --- | --- |
 | `order` | [Which lamp did the customer approve?](#two-lamps-one-approval) Then check the order ID. The shop has one row and the graph gets the original ID after both failures. |
-| `payment` | A fourth lookup resolves the payment. Then [compare refunds from two overlapping requests](#two-refunds-at-once). |
+| `payment` | A fourth lookup resolves the payment. [Compare concurrent refunds](#two-refunds-at-once), then [stop the worker during a refund](#did-the-refund-go-through). |
 | `agno` | Compare a model error, a lost bank response and a cancelled caller on Agno 3.0.10 and 3.3.7. |
 | `harbour` | Two builds both have a line one. A relay restart preserves both. |
 | `readback` | Only one of eight local snapshots establishes the original comment ID. |
@@ -85,6 +85,23 @@ Run `python3 recovery050/trial.py payment` and look for `T06`. [The comparison](
 The second worker can see an active claim before the shop commits. It returns pending if it can’t find a receipt. The shop’s write function stays unchanged. This test has a single path to the ledger. Another service writing directly to that database could still issue a second refund.
 
 The first check exits 1. The second exits **3**, which means **look first**. The demo measures overlap at the caller. It doesn’t test a restart, a delayed commit or the reliability of a status lookup. We leave those claims blank. A passing comparison means the grader saw both expected results. Keep checking the original request if its outcome is unclear.
+
+## Did the refund go through?
+
+A customer refreshes the page while a $5 refund is still being written. The shop can’t see the refund yet. What should the page say?
+
+Choose **payment** in [Run one case](#run-one-case) or run `python3 recovery050/trial.py payment`. Look for **What did the customer see?** in the summary. The [test](refund_restart.py) pauses a SQLite insert and lets another process check the order. It then kills the writer on either side of the commit.
+
+| When the writer exits | What the reader sees while the insert is open | What it sees on return | Refunds |
+| --- | --- | --- | --- |
+| Just before commit | pending | pending | 0 |
+| Just after commit | pending | done | 1 |
+
+The reader only has the order, the approved amount and the original refund key. The [shop](refund_adapter.py) saves the Run ID with the order. Calling `recover(key, order, 500)` can settle an existing claim, but it can’t start another refund. Try the other valid key on that order and the reader gets `refused`.
+
+In the first row the test can see that SQLite rolled back. The reader only knows it has no receipt. It leaves the claim open for investigation. In the second row the reader checks the original receipt twice. Neither read calls the writer again.
+
+This is a separate host experiment with one writer path and one local ledger. It leaves the Bench score above unchanged. A remote payment processor would need to supply its own receipt and a way to check final status.
 
 ## One refund, three replies
 

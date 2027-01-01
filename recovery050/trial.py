@@ -152,6 +152,7 @@ def run_trial(case, root):
             check("payment.py")
             check("lab_refund.py")
             check("refund_overlap.py", source="bench")
+            check("refund_restart.py", source="bench")
         if "order" in cases:
             check("parallel_reviews.py")
             check("approved_lines.py")
