@@ -22,6 +22,7 @@ The important assertion compares the reply on call-1 to the first saved order. T
 | `agno` | Compare a model error, a lost bank response and a cancelled caller on Agno 3.0.10 and 3.3.7. |
 | `harbour` | Two builds both have a line one. A relay restart preserves both. |
 | `readback` | Only one of eight local snapshots establishes the original comment ID. |
+| [`eve`](../eve-orders/) | Two calls share one approval. A second approval in the same turn still gets its own order. |
 | `all` | Run every check in the same disposable workspace. |
 
 For `order`, `payment` and `all`, open **Agent Failure Lab without the SDK** to check the original tests and safe scenarios in their own locked environment. The separate **replay** job uses the same [Lab revision](https://github.com/NexusFox88/agent-failure-lab/tree/cbe073f4a0651939807b5ce1b35d2ff2f5ef73ae) with the SDK installed. Both jobs run in your fork.

@@ -8,6 +8,7 @@ A checkout worker dies after the shop saves an order. The customer sees a spinne
 | --- | --- |
 | [Order recovery](recovery050/orders.py) | Can LangGraph return the first order ID after the worker dies before its checkpoint? |
 | [Withdrawn approval](recovery050/payment.py) | Can a bank return the right receipt for a request the worker had no right to send? |
+| [Eve connection tools](eve-orders/) | The call ID changes during recovery. Which of two identical orders was approved? |
 | [Agno tools](recovery050/agno_disconnect.py) | The bank drops the connection after charging the card. Does the next tool call charge it again? |
 | [Stepwise restart](stepwise/) | A patch fails a boundary test while the workflow is down. Can the next process recover a repair or a rejection? |
 | [Late readers](observers/) | Does a snapshot change when a worker fails later? Does an old patch review ring twice? |

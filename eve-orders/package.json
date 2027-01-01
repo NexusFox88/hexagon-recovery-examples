@@ -1,0 +1,8 @@
+{
+  "name": "eve-order-replay",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@hexagon_ai/sdk": "0.5.0"
+  }
+}

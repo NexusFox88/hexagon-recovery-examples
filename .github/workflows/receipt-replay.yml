@@ -2,14 +2,14 @@ name: Receipt and cursor recovery
 on:
   push:
     branches: [main, trial/replay-main]
-    paths: ['recovery050/**', '.github/workflows/receipt-replay.yml']
+    paths: ['eve-orders/**', 'recovery050/**', '.github/workflows/receipt-replay.yml']
   workflow_dispatch:
     inputs:
       scenario:
         description: Which failure should the worker recover from?
         type: choice
         default: all
-        options: [all, payment, order, agno, harbour, readback]
+        options: [all, payment, order, agno, harbour, readback, eve]
 
 permissions:
   contents: read
@@ -91,6 +91,14 @@ jobs:
           ref: 9f92e699d1722d94b63d6f2f97d8cee10fb9675e
           path: grow
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: env.SCENARIO == 'all' || env.SCENARIO == 'eve'
+        with:
+          repository: vercel/eve
+          ref: 0bd496c1b12e44d40a86bded1a5850e09e651d8b
+          path: eve-src
+          sparse-checkout: packages/eve/src
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
@@ -103,7 +111,7 @@ jobs:
         with:
           node-version: "24"
       - run: python -m pip install -r recovery050/requirements.txt
-        if: env.SCENARIO != 'agno'
+        if: env.SCENARIO != 'agno' && env.SCENARIO != 'eve'
       - name: Install the original and current Agno versions in isolation
         if: env.SCENARIO == 'all' || env.SCENARIO == 'agno'
         run: |
@@ -112,6 +120,12 @@ jobs:
             "$RUNNER_TEMP/agno-$version/bin/python" -m pip install "agno==$version" openai==3.16.2 hexagon-agent-sdk==0.5.0
           done
       - run: npm ci --prefix plane --no-audit --no-fund
+      - name: Check the order handler and bundle Eve's connection resolver
+        if: env.SCENARIO == 'all' || env.SCENARIO == 'eve'
+        run: |
+          npm ci --prefix eve-orders --ignore-scripts --no-audit --no-fund
+          plane/node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2022 --module nodenext eve-orders/order.ts
+          plane/node_modules/.bin/esbuild eve-orders/connection.mjs --conditions=eve-source --platform=node --bundle --format=esm --outfile=eve-orders/runtime.mjs
       - name: Run recovery checks against one disposable local control plane
         env:
           DATABASE_URL: postgresql://postgres@127.0.0.1:5432/hexagon_test
@@ -139,7 +153,7 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           case "$SCENARIO" in
-            all|readback|payment|order|harbour|agno) ;;
+            all|readback|payment|order|harbour|agno|eve) ;;
             *) exit 2 ;;
           esac
           echo '## Recovery checks' >> "$GITHUB_STEP_SUMMARY"
@@ -156,6 +170,7 @@ jobs:
             fi
             echo "::endgroup::"
           }
+          run_case eve 'Eve / changes to call ID after a committed order' node eve-orders/run.mjs
           run_case readback 'Growovo / one matching record or hold for review' env PYTHONPATH="$PWD/grow" python recovery050/readback.py
           run_case payment 'Lab and ARB / withdrawn approval and stale lookups' python recovery050/payment.py
           run_case order 'Queued order / empty lookup and late writer' python -I recovery050/test_late_order.py
