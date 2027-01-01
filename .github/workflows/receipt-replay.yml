@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: NexusFox88/agent-failure-lab
-          ref: cbe073f4a0651939807b5ce1b35d2ff2f5ef73ae
+          ref: 09581def4ff523516b8173ca0d26f5b44e45c50c
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
@@ -81,7 +81,7 @@ jobs:
         if: env.SCENARIO == 'all' || env.SCENARIO == 'payment' || env.SCENARIO == 'order'
         with:
           repository: NexusFox88/agent-failure-lab
-          ref: cbe073f4a0651939807b5ce1b35d2ff2f5ef73ae
+          ref: 09581def4ff523516b8173ca0d26f5b44e45c50c
           path: lab
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -173,6 +173,7 @@ jobs:
           run_case eve 'Eve / changes to call ID after a committed order' node eve-orders/run.mjs
           run_case readback 'Growovo / one matching record or hold for review' env PYTHONPATH="$PWD/grow" python recovery050/readback.py
           run_case payment 'Lab and ARB / withdrawn approval and stale lookups' python recovery050/payment.py
+          run_case payment 'Lab and Recusal / recover the original refund reply after a worker exit' python recovery050/lab_refund.py
           run_case order 'Queued order / empty lookup and late writer' python -I recovery050/test_late_order.py
           run_case order 'Queued order / worker exit and both commit orders' python recovery050/late_order.py
           run_case order 'Lab and LangGraph / lost reply and worker exit' python recovery050/orders.py

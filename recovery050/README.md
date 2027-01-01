@@ -25,9 +25,25 @@ The important assertion compares the reply on call-1 to the first saved order. T
 | [`eve`](../eve-orders/) | Two calls share one approval. A second approval in the same turn still gets its own order. |
 | `all` | Run every check in the same disposable workspace. |
 
-For `order`, `payment` and `all`, open **Agent Failure Lab without the SDK** to check the original tests and safe scenarios in their own locked environment. The separate **replay** job uses the same [Lab revision](https://github.com/NexusFox88/agent-failure-lab/tree/cbe073f4a0651939807b5ce1b35d2ff2f5ef73ae) with the SDK installed. Both jobs run in your fork.
+For `order`, `payment` and `all`, open **Agent Failure Lab without the SDK** to check the original tests and safe scenarios in their own locked environment. The separate **replay** job uses the same [Lab revision](https://github.com/NexusFox88/agent-failure-lab/tree/09581def4ff523516b8173ca0d26f5b44e45c50c) with the SDK installed. Both jobs run in your fork.
 
 The workflow needs no secrets. It uses the Lab fork with the proposed lookup, a released Bench grader with an upstream case, and pinned host checkouts. These are external experiments. The host projects don't need to install Hexagon to run their own tests.
+
+## One refund, three replies
+
+Run **payment** and expand **Lab and Recusal**. The shop commits a $25 refund. The worker exits before LangGraph saves the tool reply. All three paths leave exactly one refund in SQLite. Check the message that reaches the agent.
+
+| On restart | INSERT attempts | Tool reply |
+| --- | ---: | --- |
+| Try the same insert | 2 | Duplicate key error |
+| Read the order ID and amount | 1 | Already refunded |
+| Read the saved result for the original approval | 1 | `done`, the original reply |
+
+The first two rows come from [Agent Failure Lab's experiment](https://github.com/Nandish3010/agent-failure-lab/tree/6b82599cc35e9d59561669b2bbc781ae801c6988/reproductions/hexagon_refund). Its lookup is enough when the caller only cares whether the refund happened.
+
+[The third row](lab_refund.py) adds a downstream SDK consumer. It runs the same audited tool with a disposable shop and the same pinned Recusal fixture. The shop saves the normal tool's fixed success text in the refund transaction. We kill the worker after the insert, before the SDK confirms it. Then we withdraw permission to submit. A fresh worker gets the same call ID and reply by reading the receipt. A missing receipt leaves the answer open. A receipt for another attempt fails the check.
+
+This fixture assumes one writer and one approved order. It downloads the pinned example at runtime. To use an existing checkout containing that commit, run `python recovery050/lab_refund.py /path/to/recusal` in the workflow environment. For a real shop, commit the actual response and the approval binding with the refund. If the provider has no authoritative lookup, keep the request open.
 
 ## The shop still has the first request
 
@@ -69,7 +85,7 @@ Use Python 3.12, Go 1.27.5 with race support and a fresh local Hexagon control p
 
 ~~~sh
 git clone https://github.com/NexusFox88/agent-failure-lab.git lab
-git -C lab checkout cbe073f4a0651939807b5ce1b35d2ff2f5ef73ae
+git -C lab checkout 09581def4ff523516b8173ca0d26f5b44e45c50c
 git clone https://github.com/ankitgoelcmu/agent-recovery-bench.git bench
 git -C bench checkout 2c79634c3ac2117a2e8d2b9456a8492080e27c30
 git clone https://github.com/mughr4m/harbour.git harbour
