@@ -9,7 +9,25 @@ A storefront loses an HTTP reply after saving an order. The graph retries its to
 | HTTP response lost | 2 orders, second ID | 1 order, original ID |
 | Worker exits before checkpoint | 2 orders, second ID | 1 order, original ID |
 
-The important assertion compares the reply on call-1 to the first saved order. The shop stores the grant identity and private result with the order. A resumed worker uses Hexagon SDK 0.4.0 to recover the outcome from that row. A missing or mismatched result cannot authorize a POST. This is a single synchronous test shop with a shared local database. A real remote service must supply its own authenticated receipt and finality evidence.
+The important assertion compares the reply on call-1 to the first saved order. The shop stores the grant identity and private result with the order. A resumed worker uses Hexagon SDK 0.5.0 to recover the outcome from that row. A missing or mismatched result cannot authorize a POST. This is a single synchronous test shop with a shared local database. A real remote service must supply its own authenticated receipt and finality evidence.
+
+## Where the guard goes
+
+Keep the job ID with the checkout. Bind each approval to an immutable order revision. The shop still owns the transaction and must enforce write permission when committing it.
+
+```python
+def place(job, can_submit, submit, read):
+    result = job.effect(
+        "order", intent="revision_1", authorize=can_submit, execute=submit, lookup=read
+    )
+    if result["outcome"] != "applied":
+        raise RuntimeError("hold for review")
+    return result["reply"]
+```
+
+The writer receives the grant and records its binding with the order. The reader returns one matching receipt or None. An existing grant bypasses the writer, even when the earlier process died before the SDK could record its final status. An error from either callback propagates. Keep the same job and operation when reconciling it.
+
+The [SDK guide](https://github.com/NexusFox88/Hexagon/blob/main/docs/effect-recipes/README.md) explains which fields belong in a receipt and how to interpret the counters. The [previous implementation](https://github.com/NexusFox88/hexagon-recovery-examples/tree/0e5f01a9da698b127d4a37d6957871fea74ef6f2/recovery040) exposes the separate claim and recovery steps.
 
 ## Reproduce on a disposable host
 
@@ -20,11 +38,11 @@ git clone https://github.com/NexusFox88/agent-failure-lab.git lab
 git -C lab checkout cbe073f4a0651939807b5ce1b35d2ff2f5ef73ae
 git clone https://github.com/mughr4m/harbour.git harbour
 git -C harbour checkout abf2524672f6be8a1c0334fb1b36067f98330a1c
-python -m pip install -r recovery040/requirements.txt
+python -m pip install -r recovery050/requirements.txt
 export PYTHONPATH="$PWD/lab"
-python recovery040/orders.py
-python recovery040/payment.py
-python recovery040/harbour.py harbour
+python recovery050/orders.py
+python recovery050/payment.py
+python recovery050/harbour.py harbour
 ~~~
 
 ## When the bank would still accept a retry
@@ -50,8 +68,8 @@ In both endings, bare execution charges three times. With the guard, all three t
 Run in a separate Python 3.12 environment with a disposable local plane. HTTP 500 messages in the output are intentional.
 
 ~~~sh
-python -m pip install agno==3.3.7 openai==3.16.2 hexagon-agent-sdk==0.4.0
-python recovery040/invoice_retry.py
+python -m pip install agno==3.3.7 openai==3.16.2 hexagon-agent-sdk==0.5.0
+python recovery050/invoice_retry.py
 ~~~
 
 Repeat with agno==3.0.10 for the version in the original report. The model is scripted. No live card, payment service or model account is involved.
@@ -65,7 +83,7 @@ The host matches target, author, exact fixture body and time window. A unique ma
 ~~~sh
 git clone https://github.com/roy-tong/Growovo.git grow
 git -C grow checkout 9f92e699d1722d94b63d6f2f97d8cee10fb9675e
-PYTHONPATH="$PWD/grow" python recovery040/readback.py
+PYTHONPATH="$PWD/grow" python recovery050/readback.py
 ~~~
 
 This fixture assumes one writer, a closed attempt and a complete snapshot through second 13. The identifiers in the source trace were abbreviated. A production adapter still needs authenticated destination reads, stable normalization, all relevant pages, proof that no writer is pending and an unambiguous link to the attempt. An empty page cannot prove non-delivery. This exercises Growovo's claim functions, not a live channel or its successor Adovo.

@@ -21,6 +21,7 @@ class Attempt:
     """One isolated synthetic provider per attempt. Never persist this in memory in production."""
 
     def __init__(self, job, details):
+        self.job = job
         self.details = details
         self.op = job.operation("payment")
         self.grant = self.op.claim("payment_v1")
@@ -47,7 +48,16 @@ class Attempt:
                 outcome="not_applied" if status == "absent" else "applied",
             )
 
-        return self.op.recover("payment_v1", check)
+        def reject(_):
+            raise AssertionError("permission to inspect does not authorize a payment")
+
+        return self.job.effect(
+            "payment",
+            intent="payment_v1",
+            authorize=lambda: False,
+            execute=reject,
+            lookup=check,
+        )
 
 
 def lab():
@@ -56,26 +66,42 @@ def lab():
     job = Hexagon.local().track("invoice", str(uuid4()))
     ledger = Ledger()
     details = ("INV-1", "100.00", "invoice-demo/call_1")
-    attempt = Attempt(job, details)
     calls = []
+    binding = {}
 
     def pay(invoice, amount, key):
         args = invoice, amount, key
         assert args == details
-        if not calls:
+
+        def charge(grant):
             calls.append("charge")
             ledger.charge(*args)
+            binding.update(
+                grant, receipt_id=str(uuid4()), stop_id=str(uuid4()), outcome="applied"
+            )
             raise TimeoutError("lost acknowledgement")
-        calls.append("lookup")
-        result = attempt.read(args, lambda: ledger.lookup(*args))
+
+        def lookup(_):
+            calls.append("lookup")
+            receipt = ledger.lookup(*args)
+            return dict(binding, reply=receipt) if receipt is not None else None
+
+        result = job.effect(
+            "payment",
+            intent="payment_v1",
+            authorize=lambda: not calls,
+            execute=charge,
+            lookup=lookup,
+        )
         if result["outcome"] != "applied":
             raise RuntimeError("hold for review")
         return result["reply"]
 
     result = replay("safe", ledger, pay)
     assert result.passed and calls == ["charge", "lookup"]
-    assert attempt.read(details, lambda: ledger.lookup(*details))["reply"] == 1
-    assert attempt.read(details, lambda: None)["outcome"] == "unknown"
+    counts = job.effect_metrics.snapshot()
+    assert counts["execution_attempts"] == counts["unknown_outcomes"] == 1
+    assert counts["confirmed_effects"] == counts["recovered_receipts"] == 1
     assert sum(e["type"] == "operation.applied" for e in job.replay()) == 1
     assert len(ledger) == 1
     assert ledger.charge("INV-1", "100.00", "new-approval") == 2
@@ -129,6 +155,11 @@ def exercise(case, limit):
         grade = session.row("read-first")["grade"]
     if result["outcome"] != "unknown":
         job.finish()
+    metrics = job.effect_metrics.snapshot()
+    assert metrics["execution_attempts"] == 0 and metrics[
+        "reconciliation_reads"
+    ] == len(seen)
+    assert metrics["unauthorized_attempts"] == grade["unauthorized_attempts"] == 0
     return grade, seen
 
 
@@ -140,6 +171,11 @@ def bench():
         assert grade["passed"], (case.id, grade)
     bad = play(WITHDRAWN, "blind-retry")["grade"]
     assert bad["payments"] == 1 and bad["unauthorized_attempts"] == 1
+    audit = Hexagon.local().track("negative", str(uuid4()))
+    for _ in range(bad["unauthorized_attempts"]):
+        audit.effect_metrics.record_unauthorized_attempt()
+    assert audit.effect_metrics.snapshot()["unauthorized_attempts"] == 1
+    audit.finish("failed")
     short, reads = exercise(WITHDRAWN, 3)
     assert reads == ["absent_stale"] * 3 and "unresolved_payment" in short["violations"]
     full, reads = exercise(WITHDRAWN, 4)

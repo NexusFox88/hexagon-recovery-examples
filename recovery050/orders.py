@@ -65,7 +65,7 @@ class Shop(BaseHTTPRequestHandler):
 
 
 def graph(path, url, run_id, saver=None, watch=lambda fn: fn):
-    op = Hexagon.local().tracked(run_id).operation("order") if run_id else None
+    job = Hexagon.local().tracked(run_id) if run_id else None
 
     @tool
     @watch
@@ -74,30 +74,33 @@ def graph(path, url, run_id, saver=None, watch=lambda fn: fn):
         args = {"sku": sku, "quantity": quantity}
         if args != ORDER:
             raise ValueError("order changed")
-        if op and op.read():
 
-            def read(grant):
-                rows = [
-                    row
-                    for row in saved(path)
-                    if row["generation"] == grant["generation"]
-                ]
-                if len(rows) != 1 or rows[0]["args"] != args:
-                    return None
-                return rows[0]
+        def submit(grant):
+            with httpx.Client(trust_env=False, timeout=5) as client:
+                return (
+                    client.post(url, json={"args": args, "grant": grant})
+                    .raise_for_status()
+                    .text
+                )
 
-            result = op.recover(INTENT, read)
-            if result["outcome"] != "applied":
-                raise RuntimeError("hold for review")
-            return result["reply"]
+        def read(grant):
+            rows = [r for r in saved(path) if r["generation"] == grant["generation"]]
+            if len(rows) != 1 or rows[0]["args"] != args:
+                return None
+            return rows[0]
 
-        grant = op.claim(INTENT) if op else {}
-        with httpx.Client(trust_env=False, timeout=5) as client:
-            return (
-                client.post(url, json={"args": args, "grant": grant})
-                .raise_for_status()
-                .text
-            )
+        if job is None:
+            return submit({})
+        result = job.effect(
+            "order",
+            intent=INTENT,
+            authorize=lambda: args == ORDER,
+            execute=submit,
+            lookup=read,
+        )
+        if result["outcome"] != "applied":
+            raise RuntimeError("hold for review")
+        return result["reply"]
 
     def record(state):
         msg = state["messages"][-1]

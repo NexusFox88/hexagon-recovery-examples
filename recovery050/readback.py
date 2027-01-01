@@ -26,16 +26,26 @@ MATCH = {
 
 def dispatch(folder, run):
     claims.claim(folder, key=KEY)
-    grant = Hexagon.local().tracked(run).operation("comment").claim("reply_v1")
-    claims.phase(folder, key=KEY, phase="dispatching")
-    # The offline fixture uses one synthetic single-writer endpoint with a
-    # final snapshot. Production requires independent evidence of finality.
-    (folder / "binding").write_text(
-        json.dumps(
-            dict(grant, claim=KEY, stop_id=str(uuid4()), receipt_id=str(uuid4()))
+    job = Hexagon.local().tracked(run)
+
+    def post(grant):
+        claims.phase(folder, key=KEY, phase="dispatching")
+        # The offline fixture uses one synthetic single-writer endpoint with a
+        # final snapshot. Production requires independent evidence of finality.
+        (folder / "binding").write_text(
+            json.dumps(
+                dict(grant, claim=KEY, stop_id=str(uuid4()), receipt_id=str(uuid4()))
+            )
         )
+        os._exit(71)
+
+    job.effect(
+        "comment",
+        intent="reply_v1",
+        authorize=lambda: claims.claims(folder)[-1]["status"] == "claimed",
+        execute=post,
+        lookup=lambda _: None,
     )
-    os._exit(71)
 
 
 def trial(records, expected):
@@ -69,23 +79,35 @@ def trial(records, expected):
                 return None
             return dict(binding, outcome="applied", reply=matches[0]["id"])
 
-        op = Hexagon.local().tracked(job.id).operation("comment")
-        result = op.recover("reply_v1", lookup)
+        def recover():
+            return (
+                Hexagon.local()
+                .tracked(job.id)
+                .effect(
+                    "comment",
+                    intent="reply_v1",
+                    authorize=lambda: False,
+                    execute=lambda _: raise_dispatch_error(),
+                    lookup=lookup,
+                )
+            )
+
+        def raise_dispatch_error():
+            raise AssertionError("unexpected dispatch")
+
+        result = recover()
         assert result["outcome"] == expected
         if expected == "applied":
             assert result["reply"] == MATCH["id"]
             # Simulate losing the result before the host records its final status.
-            assert (
-                Hexagon.local()
-                .tracked(job.id)
-                .operation("comment")
-                .recover("reply_v1", lookup)
-                == result
-            )
+            assert recover() == result
             claims.finish(folder, key=KEY, result="committed")
             job.finish()
         else:
-            assert "reply" not in result and op.read()["state"] == "active"
+            assert (
+                "reply" not in result
+                and job.operation("comment").read()["state"] == "active"
+            )
             claims.finish(folder, key=KEY, result="indeterminate")
         assert claims.claims(folder)[-1]["status"] == (
             "committed" if expected == "applied" else "indeterminate"

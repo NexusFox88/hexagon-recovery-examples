@@ -102,34 +102,40 @@ def trial(protected, exhaust):
         def charge(job, cents):
             if cents != 2500:
                 raise ValueError("amount changed")
-            op = job.operation("charge") if job else None
-            if op and op.read():
 
-                def lookup(saved):
-                    matches = [
-                        r
-                        for r in receipts()
-                        if r["generation"] == saved["generation"]
-                        and r["cents"] == cents
-                    ]
-                    return matches[0] if len(matches) == 1 else None
+            def submit(grant):
+                row = dict(
+                    grant,
+                    cents=cents,
+                    outcome="applied",
+                    reply=str(uuid4()),
+                    stop_id=str(uuid4()),
+                    receipt_id=str(uuid4()),
+                )
+                with closing(sqlite3.connect(path)) as db, db:
+                    db.execute("INSERT INTO charges VALUES (?)", (json.dumps(row),))
+                return row["reply"]
 
-                result = op.recover("invoice_v1", lookup)
-                if result["outcome"] != "applied":
-                    raise RuntimeError("hold for review")
-                return result["reply"]
-            grant = op.claim("invoice_v1") if op else {}
-            row = dict(
-                grant,
-                cents=cents,
-                outcome="applied",
-                reply=str(uuid4()),
-                stop_id=str(uuid4()),
-                receipt_id=str(uuid4()),
+            def lookup(saved):
+                matches = [
+                    r
+                    for r in receipts()
+                    if r["generation"] == saved["generation"] and r["cents"] == cents
+                ]
+                return matches[0] if len(matches) == 1 else None
+
+            if job is None:
+                return submit({})
+            result = job.effect(
+                "charge",
+                intent="invoice_v1",
+                authorize=lambda: cents == 2500,
+                execute=submit,
+                lookup=lookup,
             )
-            with closing(sqlite3.connect(path)) as db, db:
-                db.execute("INSERT INTO charges VALUES (?)", (json.dumps(row),))
-            return row["reply"]
+            if result["outcome"] != "applied":
+                raise RuntimeError("hold for review")
+            return result["reply"]
 
         job = Hexagon.local().track("checkout", str(uuid4())) if protected else None
 
@@ -174,6 +180,12 @@ def trial(protected, exhaust):
         ], server.answers
         if job:
             assert sum(e["type"] == "operation.applied" for e in job.replay()) == 1
+            counts = job.effect_metrics.snapshot()
+            assert counts["execution_attempts"] == counts["confirmed_effects"] == 1
+            assert (
+                counts["recovered_receipts"] == 2
+                and counts["reconciliation_reads"] == 3
+            )
             job.finish("failed" if exhaust else "completed")
             other = Hexagon.local().track("checkout", str(uuid4()))
             # A new authorization for the same amount must get a new receipt.
