@@ -45,6 +45,12 @@ jobs:
           ref: cbe073f4a0651939807b5ce1b35d2ff2f5ef73ae
           path: lab
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: roy-tong/Growovo
+          ref: 9f92e699d1722d94b63d6f2f97d8cee10fb9675e
+          path: grow
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -89,6 +95,7 @@ jobs:
           done
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
+          PYTHONPATH="$PWD/grow" python recovery040/readback.py
           python recovery040/payment.py
           python recovery040/orders.py
           python recovery040/harbour.py harbour

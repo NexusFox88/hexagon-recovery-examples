@@ -55,3 +55,17 @@ python recovery040/invoice_retry.py
 ~~~
 
 Repeat with agno==3.0.10 for the version in the original report. The model is scripted. No live card, payment service or model account is involved.
+
+## Which comment landed?
+
+[readback.py](readback.py) replays [Roy Tong's sanitized Growovo trace](https://github.com/roy-tong/Growovo/issues/95#issuecomment-7652997293) with a replacement body and a fresh temporary claim ledger. A worker exits at dispatch. The next process tries the same local claim and sees an indeterminate action. Only then does it inspect a synthetic destination snapshot.
+
+The host matches target, author, exact fixture body and time window. A unique match returns the original comment ID. No match, two matches, a different target, author or body, and records outside either end of the window all leave the operation open. A different approved body can acquire its own claim. The fixture never connects to GitHub.
+
+~~~sh
+git clone https://github.com/roy-tong/Growovo.git grow
+git -C grow checkout 9f92e699d1722d94b63d6f2f97d8cee10fb9675e
+PYTHONPATH="$PWD/grow" python recovery040/readback.py
+~~~
+
+This fixture assumes one writer, a closed attempt and a complete snapshot through second 13. The identifiers in the source trace were abbreviated. A production adapter still needs authenticated destination reads, stable normalization, all relevant pages, proof that no writer is pending and an unambiguous link to the attempt. An empty page cannot prove non-delivery. This exercises Growovo's claim functions, not a live channel or its successor Adovo.
