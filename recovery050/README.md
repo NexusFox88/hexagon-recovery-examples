@@ -11,6 +11,20 @@ A storefront loses an HTTP reply after saving an order. The graph retries its to
 
 The important assertion compares the reply on call-1 to the first saved order. The shop stores the grant identity and private result with the order. A resumed worker uses Hexagon SDK 0.5.0 to recover the outcome from that row. A missing or mismatched result cannot authorize a POST. This is a single synchronous test shop with a shared local database. A real remote service must supply its own authenticated receipt and finality evidence.
 
+## Run on your machine
+
+From the repository root, try the payment case first.
+
+```sh
+python3 recovery050/trial.py
+```
+
+Watch the refund reply after the worker restarts. All three shops show one refund. Only the last worker gets its original answer back. The payment check also runs the Bench grader on a retry after approval was withdrawn.
+
+[The launcher](trial.py) needs Git, Node 24 with npm, Python 3.10+ and uv on Apple silicon or Linux x86-64. Run as a regular user. It downloads pinned source revisions, installs the published SDK in a temporary Python 3.12 environment and starts a private PostgreSQL database and local API. It sets a temporary home, ignores your existing Hexagon connection and stops the services on exit. If shutdown fails, check the printed directory before removing it. The trial uses synthetic data. No provider accounts or keys are needed.
+
+Pass `order`, `agno`, `harbour`, `readback` or `all` after the script name to change the case. Here `all` covers the five Python trial groups. Harbour also runs a Go race test and needs a C compiler and Go with the 1.27.5 toolchain. It uses your normal Go build and module caches. The hosted workflow below includes additional JavaScript projects.
+
 ## Run one case
 
 [Fork the repository](https://github.com/NexusFox88/hexagon-recovery-examples/fork). In your fork, open **Actions**, enable workflows if prompted and choose **Receipt and cursor recovery**. Select **Run workflow** on `main` and pick a scenario. Open the run summary for the checks that finished. Expand the matching log group for the actual assertions and counts.

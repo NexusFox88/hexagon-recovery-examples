@@ -4,6 +4,8 @@ A checkout worker dies after the shop saves an order. The customer sees a spinne
 
 [Run the receipt tests](recovery050/) with Hexagon SDK 0.5.0. The tests use a disposable database, local HTTP servers and scripted model replies. No payment account or model key is needed.
 
+From this checkout, run `python3 recovery050/trial.py` to see three different replies to the same refund. [Local setup](recovery050/#run-on-your-machine) · [Run in a fork](recovery050/#run-one-case)
+
 | Start here | What to watch for |
 | --- | --- |
 | [Order recovery](recovery050/orders.py) | Can LangGraph return the first order ID after the worker dies before its checkpoint? |

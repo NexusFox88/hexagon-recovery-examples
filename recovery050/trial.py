@@ -1,0 +1,173 @@
+"""Run one recovery experiment in a disposable local workspace."""
+
+import argparse
+import os
+import platform
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPOS = {
+    "plane": ("NexusFox88/Hexagon", "e6cda8f083788fcc1fe37423b1cb286ff812cdc6"),
+    "lab": ("NexusFox88/agent-failure-lab", "09581def4ff523516b8173ca0d26f5b44e45c50c"),
+    "bench": (
+        "ankitgoelcmu/agent-recovery-bench",
+        "2c79634c3ac2117a2e8d2b9456a8492080e27c30",
+    ),
+    "harbour": ("mughr4m/harbour", "abf2524672f6be8a1c0334fb1b36067f98330a1c"),
+    "grow": ("roy-tong/Growovo", "9f92e699d1722d94b63d6f2f97d8cee10fb9675e"),
+}
+SOURCES = {
+    "payment": ["lab", "bench"],
+    "order": ["lab"],
+    "agno": [],
+    "harbour": ["harbour"],
+    "readback": ["grow"],
+}
+
+
+def run_trial(case, root):
+    home = root / "home"
+    home.mkdir(mode=0o700)
+    plane = root / "plane"
+    data = home / ".hexagon/sdk-workspace"
+    env = {
+        "PATH": os.environ["PATH"],
+        "HOME": str(home),
+        "LANG": "C",
+        "LC_ALL": "C",
+        "GIT_TERMINAL_PROMPT": "0",
+        "HEXAGON_TELEMETRY": "0",
+        "PYTHONUTF8": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    cases = list(SOURCES) if case == "all" else [case]
+    if "harbour" in cases:
+        for key in ("GOMODCACHE", "GOCACHE"):
+            env[key] = subprocess.check_output(["go", "env", key], text=True).strip()
+
+    def run(*cmd, cwd=root, **extra):
+        subprocess.run(cmd, check=True, cwd=cwd, env={**env, **extra})
+
+    for name in dict.fromkeys(["plane"] + [n for c in cases for n in SOURCES[c]]):
+        repo, ref = REPOS[name]
+        print(f"Fetching {repo} at {ref[:10]}", flush=True)
+        folder = root / name
+        run("git", "init", "-q", folder)
+        run(
+            "git",
+            "fetch",
+            "-q",
+            "--depth=1",
+            "https://github.com/" + repo + ".git",
+            ref,
+            cwd=folder,
+        )
+        run("git", "checkout", "-q", "--detach", ref, cwd=folder)
+    print("Installing the local API and test dependencies", flush=True)
+    run(
+        "npm",
+        "ci",
+        "--ignore-scripts",
+        "--no-fund",
+        "--no-audit",
+        "--registry=https://registry.npmjs.org",
+        "--replace-registry-host=always",
+        "--fetch-timeout=60000",
+        cwd=plane,
+    )
+    py = root / "venv/bin/python"
+    install = ["uv", "pip", "install", "--quiet", "--python"]
+    if case != "agno":
+        run("uv", "venv", "--python", "3.12", root / "venv")
+        if "payment" in cases or "order" in cases:
+            run(*install, py, "-r", HERE / "requirements.txt")
+        else:
+            run(*install, py, "hexagon-agent-sdk==0.5.0")
+
+    def check(name, *args, source="lab", python=py):
+        print(f"\nRunning {name}", flush=True)
+        run(
+            python,
+            HERE / name,
+            *args,
+            HEXAGON_DATA_DIR=str(data),
+            PYTHONPATH=str(root / source),
+        )
+
+    def workspace(action):
+        run("npm", "run", "--silent", "workspace", "--", action, cwd=plane)
+
+    try:
+        workspace("start")
+        if "payment" in cases:
+            check("payment.py")
+            check("lab_refund.py")
+        if "order" in cases:
+            check("orders.py")
+            check("late_order.py")
+        if "agno" in cases:
+            for version in ("3.0.10", "3.3.7"):
+                path = root / ("agno-" + version)
+                run("uv", "venv", "--python", "3.12", path)
+                agent = path / "bin/python"
+                run(
+                    *install,
+                    agent,
+                    "agno==" + version,
+                    "openai==3.16.2",
+                    "hexagon-agent-sdk==0.5.0",
+                )
+                for name in (
+                    "invoice_retry.py",
+                    "agno_disconnect.py",
+                    "agno_cancel.py",
+                ):
+                    check(name, python=agent, source="empty")
+        if "readback" in cases:
+            check("readback.py", source="grow")
+        if "harbour" in cases:
+            check("harbour.py", root / "harbour", source="empty")
+    finally:
+        workspace("stop")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("case", choices=[*SOURCES, "all"], nargs="?", default="payment")
+    case = parser.parse_args().case
+    if (sys.platform, platform.machine()) not in (
+        ("darwin", "arm64"),
+        ("linux", "x86_64"),
+    ) or os.getuid() == 0:
+        parser.error("Use a non-root account on Apple silicon or Linux x86-64.")
+    for tool in ["git", "npm", "node", "uv"] + (
+        ["go"] if case in ("harbour", "all") else []
+    ):
+        if not shutil.which(tool):
+            parser.error(f"Install {tool} first.")
+    root = Path(tempfile.mkdtemp(prefix="hx-", dir="/tmp"))
+    print(f"Disposable workspace: {root}", flush=True)
+    try:
+        run_trial(case, root)
+    finally:
+        data = root / "home/.hexagon/sdk-workspace"
+        if any(
+            (data / p).exists()
+            for p in ("service.pid", "postgres/postmaster.pid", "quickstart.lock")
+        ):
+            raise SystemExit(f"Check service shutdown before removing {root}.")
+        shutil.rmtree(root)
+    print(f"Passed {case}. Removed the disposable workspace.")
+
+
+if __name__ == "__main__":
+    try:
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
+        main()
+    except subprocess.CalledProcessError as exc:
+        sys.exit(f"{exc.cmd[0]} exited with status {exc.returncode}.")
