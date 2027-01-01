@@ -8,6 +8,7 @@ A checkout worker dies after the shop saves an order. The customer sees a spinne
 | --- | --- |
 | [Order recovery](recovery050/orders.py) | Can LangGraph return the first order ID after the worker dies before its checkpoint? |
 | [Booking timeout](booking-timeout/) | The only row we found matches the room and time. Whose booking is it? |
+| [Mastra reconnect](mastra-reconnect/) | The parcel shipped in a second tab. Why does the first tab still show a pending approval? |
 | [Genkit approval](genkit-resume/) | If we send the same tool result twice, do we get two transfers or two conversation branches? |
 | [Ticket approval after restart](dsh-approvals/) | The phone approved the ticket. Did the worker send it before it stopped? |
 | [Refund after restart](recovery050/#one-refund-three-replies) | One refund in all three runs. Which worker gives the agent its original reply? |

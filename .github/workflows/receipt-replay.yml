@@ -2,14 +2,14 @@ name: Receipt and cursor recovery
 on:
   push:
     branches: [main, trial/replay-main]
-    paths: ['booking-timeout/**', 'genkit-resume/**', 'dsh-approvals/**', 'eve-orders/**', 'recovery050/**', '.github/workflows/receipt-replay.yml']
+    paths: ['mastra-reconnect/**', 'booking-timeout/**', 'genkit-resume/**', 'dsh-approvals/**', 'eve-orders/**', 'recovery050/**', '.github/workflows/receipt-replay.yml']
   workflow_dispatch:
     inputs:
       scenario:
         description: Which failure should the worker recover from?
         type: choice
         default: all
-        options: [all, payment, order, agno, harbour, readback, eve, approval, genkit, booking]
+        options: [all, payment, order, agno, harbour, readback, eve, approval, genkit, booking, mastra]
 
 permissions:
   contents: read
@@ -118,7 +118,7 @@ jobs:
         with:
           node-version: "24"
       - run: python -m pip install -r recovery050/requirements.txt
-        if: env.SCENARIO != 'agno' && env.SCENARIO != 'eve' && env.SCENARIO != 'approval' && env.SCENARIO != 'genkit' && env.SCENARIO != 'booking'
+        if: env.SCENARIO != 'agno' && env.SCENARIO != 'eve' && env.SCENARIO != 'approval' && env.SCENARIO != 'genkit' && env.SCENARIO != 'booking' && env.SCENARIO != 'mastra'
       - name: Check the booking worker without the SDK
         if: env.SCENARIO == 'all' || env.SCENARIO == 'booking'
         run: |
@@ -138,6 +138,13 @@ jobs:
             "$RUNNER_TEMP/agno-$version/bin/python" -m pip install "agno==$version" openai==3.16.2 hexagon-agent-sdk==0.5.0
           done
       - run: npm ci --prefix plane --no-audit --no-fund
+      - name: Check the published Mastra hook in Chromium
+        if: env.SCENARIO == 'all' || env.SCENARIO == 'mastra'
+        working-directory: mastra-reconnect
+        run: |
+          npm ci --ignore-scripts --legacy-peer-deps --no-audit --no-fund
+          ./node_modules/.bin/playwright install chromium --only-shell
+          node run.mjs
       - name: Install the pinned Genkit and SDK comparison
         if: env.SCENARIO == 'all' || env.SCENARIO == 'genkit'
         run: npm ci --prefix genkit-resume --ignore-scripts --legacy-peer-deps --omit=optional --no-audit --no-fund
@@ -177,7 +184,7 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           case "$SCENARIO" in
-            all|readback|payment|order|harbour|agno|eve|approval|genkit|booking) ;;
+            all|readback|payment|order|harbour|agno|eve|approval|genkit|booking|mastra) ;;
             *) exit 2 ;;
           esac
           echo '## Recovery checks' >> "$GITHUB_STEP_SUMMARY"
@@ -194,6 +201,7 @@ jobs:
             fi
             echo "::endgroup::"
           }
+          run_case mastra 'Mastra / approval after another tab ships the parcel' node mastra-reconnect/run.mjs --with-sdk
           run_case booking 'Verilays / overlapping bookings and a lost reply' env PYTHONPATH="$PWD/verilays-src" "$RUNNER_TEMP/booking/bin/python" booking-timeout/run.py
           run_case genkit 'Genkit / two child snapshots and one bank receipt' node genkit-resume/run.mjs
           run_case approval 'DSH session repair and a ticket approval across worker exits' node dsh-approvals/restart.mjs
