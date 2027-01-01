@@ -1,0 +1,10 @@
+{"mode":"drop","status":"failed","failure":"transport_error","text":"Got ","sent":1,"cancels":0,"runtimes":1,"offers":0,"terminals":1}
+{"mode":"stop","status":"interrupted","text":"Got ","sent":1,"cancels":1,"runtimes":1,"offers":0,"terminals":1}
+{"mode":"finished","status":"completed","text":"Got ","sent":1,"cancels":0,"runtimes":1,"offers":0,"terminals":1}
+{"mode":"stale-idle","status":"failed","failure":"transport_error","text":"Got ","sent":1,"cancels":0,"runtimes":1,"offers":0,"terminals":1}
+{"mode":"two-chunks","status":"completed","text":"Got it.","sent":1,"cancels":0,"runtimes":1,"offers":0,"terminals":1}
+{"mode":"snapshot","status":"completed","text":"Got it.","sent":1,"cancels":0,"runtimes":1,"offers":0,"terminals":1}
+{"mode":"reset","status":"completed","text":"Got it.","sent":1,"cancels":0,"runtimes":1,"offers":0,"terminals":1}
+{"mode":"new-id","status":"completed","text":"Got \nGot it.","sent":1,"cancels":0,"runtimes":1,"offers":0,"terminals":1}
+{"mode":"fresh-id","status":"completed","text":"Got it.","sent":1,"cancels":0,"runtimes":1,"offers":0,"terminals":1}
+{"mode":"idle-cancelled","status":"cancelled","text":"Got ","sent":1,"cancels":0,"runtimes":1,"offers":0,"terminals":1}

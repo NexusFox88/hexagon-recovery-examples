@@ -1,0 +1,7 @@
+{
+  "name": "acp-view-check",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@hexagon_ai/sdk": "0.5.0" },
+  "scripts": { "test": "node check.mjs" }
+}

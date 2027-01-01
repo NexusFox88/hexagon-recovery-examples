@@ -1,0 +1,53 @@
+name: Rebuild an ACP view
+on:
+  push:
+    branches: [trial/acp-view]
+    paths: ['acp-view/**', '.github/workflows/acp-view.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NO_COLOR: '1'
+      VP_REMOTE_CACHE: 'off'
+      HEXAGON_TELEMETRY: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+      - name: Check the saved observations
+        working-directory: acp-view
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pingdotgg/t3code
+          ref: 61bc81bcd0e9591d705ad2bd7802268724123983
+          persist-credentials: false
+          path: adapter
+          sparse-checkout: |
+            packages
+            patches
+            scripts/lib
+            apps/server/src
+            apps/server/testkit
+      - name: Run the upstream registry tests and the ten probes
+        working-directory: adapter
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund pnpm@12.26.0
+          "$RUNNER_TEMP/tools/node_modules/.bin/pnpm" --filter @t3tools/provider-acp-registry... --filter @t3tools/provider-testing... --filter @t3tools/monorepo install --frozen-lockfile --ignore-scripts
+          mkdir -p node_modules/@t3tools
+          ln -s ../../packages/provider-acp-registry node_modules/@t3tools/provider-acp-registry
+          ln -s ../../packages/provider-acp-registry/node_modules apps/server/node_modules
+          suite=apps/server/src/orchestration-v2/Adapters/AcpRegistryAdapter.test.ts
+          cat ../acp-view/registry.inc.ts >> "$suite"
+          node_modules/.bin/vp test run --config vite.package.config.ts "$suite" --silent=false > "$RUNNER_TEMP/view.log" 2>&1 || { tail -80 "$RUNNER_TEMP/view.log"; exit 1; }
+          tail -8 "$RUNNER_TEMP/view.log"
+          node ../acp-view/check.mjs "$RUNNER_TEMP/view.log"
