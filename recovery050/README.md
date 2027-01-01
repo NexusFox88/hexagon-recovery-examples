@@ -28,6 +28,22 @@ For `order`, `payment` and `all`, open **Agent Failure Lab without the SDK** to 
 
 The workflow needs no secrets. It uses the Lab fork with the proposed lookup, a released Bench grader with an upstream case, and pinned host checkouts. These are external experiments. The host projects don't need to install Hexagon to run their own tests.
 
+## The shop still has the first request
+
+Run `python recovery050/test_late_order.py` with just the standard library. The shop has queued A, the client has gone away and the orders table is empty. Send a replacement now and the delayed A can still create a second order.
+
+Try cancelling A instead. The cancellation and the writer both take the SQLite write lock before inspecting the same queue entry. Whoever goes first saves the final decision in the same transaction as any order. The other side can only return that decision.
+
+| First to commit | What the client can do |
+| --- | --- |
+| Writer | Return A's order number, even if cancellation was requested. |
+| Cancellation | Check for a new approval. B can create one order. Even after reopening the database, a late A cannot create another. |
+| Neither | Leave the request open. An empty lookup says nothing about a queued writer. |
+
+[late_order.py](late_order.py) adds the SDK and a worker process that exits immediately after enqueue. The next worker makes three reads, sees no receipt and leaves the operation open. The test drives both commit orders explicitly, without sleeps. Run the **order** workflow above to try it.
+
+The shop owns every path that can commit an order. A client-side flag cannot give that guarantee for a remote queue. A service that can only report a missing order hasn't supplied a final decision.
+
 ## Where the guard goes
 
 Keep the job ID with the checkout. Bind each approval to an immutable order revision. The shop still owns the transaction and must enforce write permission when committing it.

@@ -158,6 +158,8 @@ jobs:
           }
           run_case readback 'Growovo / one matching record or hold for review' env PYTHONPATH="$PWD/grow" python recovery050/readback.py
           run_case payment 'Lab and ARB / withdrawn approval and stale lookups' python recovery050/payment.py
+          run_case order 'Queued order / empty lookup and late writer' python -I recovery050/test_late_order.py
+          run_case order 'Queued order / worker exit and both commit orders' python recovery050/late_order.py
           run_case order 'Lab and LangGraph / lost reply and worker exit' python recovery050/orders.py
           run_case harbour 'Harbour / two build logs and a relay restart' python recovery050/harbour.py harbour
           for version in 3.0.10 3.3.7; do
