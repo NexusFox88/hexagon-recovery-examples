@@ -6,11 +6,11 @@ from shutil import copyfile
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from agent_failure_lab.examples.payment_resume import Ledger, replay, run
 from arb_recovery_lab.community import verify_cases
 from arb_recovery_lab.engine import Session, play
 from arb_recovery_lab.scenarios import SUITES, Case
 from hexagon import Hexagon
+from invoice import compare
 
 
 def withdrawal_case():
@@ -64,57 +64,6 @@ class Attempt:
             execute=reject,
             lookup=check,
         )
-
-
-def lab():
-    assert run("unsafe").observed["payments"] == 2
-    assert run("safe").passed
-    job = Hexagon.local().track("invoice", str(uuid4()))
-    ledger = Ledger()
-    details = ("INV-1", "100.00", "invoice-demo/call_1")
-    calls = []
-    binding = {}
-
-    def pay(invoice, amount, key):
-        args = invoice, amount, key
-        assert args == details
-
-        def charge(grant):
-            calls.append("charge")
-            ledger.charge(*args)
-            binding.update(
-                grant, receipt_id=str(uuid4()), stop_id=str(uuid4()), outcome="applied"
-            )
-            raise TimeoutError("lost acknowledgement")
-
-        def lookup(_):
-            calls.append("lookup")
-            receipt = ledger.lookup(*args)
-            return dict(binding, reply=receipt) if receipt is not None else None
-
-        result = job.effect(
-            "payment",
-            intent="payment_v1",
-            authorize=lambda: not calls,
-            execute=charge,
-            lookup=lookup,
-        )
-        if result["outcome"] != "applied":
-            raise RuntimeError("hold for review")
-        return result["reply"]
-
-    result = replay("safe", ledger, pay)
-    assert result.passed and calls == ["charge", "lookup"]
-    counts = job.effect_metrics.snapshot()
-    assert counts["execution_attempts"] == counts["unknown_outcomes"] == 1
-    assert counts["confirmed_effects"] == counts["recovered_receipts"] == 1
-    assert sum(e["type"] == "operation.applied" for e in job.replay()) == 1
-    assert len(ledger) == 1
-    assert ledger.charge("INV-1", "100.00", "new-approval") == 2
-    job.finish()
-    print(
-        "Lab: two unsafe payments, one protected payment, one read on resume, new approval accepted"
-    )
 
 
 def exercise(case, limit):
@@ -199,5 +148,5 @@ def bench():
 if __name__ == "__main__":
     if not __debug__:
         raise RuntimeError("enable assertions")
-    lab()
+    compare(with_sdk=True)
     bench()

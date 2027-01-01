@@ -59,6 +59,21 @@ class TrialTests(unittest.TestCase):
         ):
             trial.run_trial(case, self.root)
 
+    def test_invoice_and_both_ci_jobs_use_the_same_upstream_ledger(self):
+        repo, sha = trial.REPOS["lab"]
+        self.assertEqual(repo, "Nandish3010/agent-failure-lab")
+        self.assertRegex(sha, r"^[a-f0-9]{40}$")
+        script = (trial.HERE / "invoice.py").read_text()
+        self.assertIn(f"git+https://github.com/{repo}.git@{sha}", script)
+        workflow = trial.HERE.parent / ".github/workflows/receipt-replay.yml"
+        lines = [line.strip() for line in workflow.read_text().splitlines()]
+        refs = [
+            lines[i + 1]
+            for i, line in enumerate(lines)
+            if line == f"repository: {repo}"
+        ]
+        self.assertEqual(refs, [f"ref: {sha}"] * 2)
+
     def test_default_needs_only_lab_and_bench(self):
         self.exercise("payment")
         fetches = [a[-1] for a in self.calls if a[:2] == ["git", "fetch"]]

@@ -11,6 +11,32 @@ A storefront loses an HTTP reply after saving an order. The graph retries its to
 
 The important assertion compares the reply on call-1 to the first saved order. The shop stores the grant identity and private result with the order. A resumed worker uses Hexagon SDK 0.5.0 to recover the outcome from that row. A missing or mismatched result cannot authorize a POST. This is a single synchronous test shop with a shared local database. A real remote service must supply its own authenticated receipt and finality evidence.
 
+## One invoice, two requests
+
+The agent says “Paid.” The bank shows one payment. Did the worker ask the bank to charge the card twice?
+
+From this checkout, run [invoice.py](invoice.py) with Git and uv. It downloads Agent Failure Lab and its Python dependencies. The bank is an in-memory ledger. You don't need a database, model key or Hexagon installation.
+
+```sh
+uv run recovery050/invoice.py
+```
+
+| On resume | Charge requests | Reads | Payments | Receipt |
+| --- | ---: | ---: | ---: | ---: |
+| No key | 2 | 0 | 2 | 2 |
+| Reuse key | 2 | 0 | 1 | 1 |
+| Read receipt | 1 | 1 | 1 | 1 |
+
+The first request succeeds and loses its reply. In the second row, the bank recognizes the key and returns the same receipt. The request still went out. If permission to pay has expired, the worker can only read the receipt. The third row does that with [Lab's lookup](https://github.com/Nandish3010/agent-failure-lab/pull/1) alone.
+
+If you already have a disposable local Hexagon workspace running, add a fourth row. This creates one synthetic Run there. For a managed test workspace instead, use [the launcher](#run-on-your-machine).
+
+```sh
+uv run --with hexagon-agent-sdk==0.5.0 recovery050/invoice.py --with-sdk
+```
+
+Expect the same four numbers as **Read receipt**. Open `protected` in the script to see the extra checks. A timed-out write leaves one recorded attempt. Resuming recovers one receipt and records one applied event, even though the worker can no longer charge. Here the ledger stays in memory. [Try a worker restart](#one-refund-three-replies) to see what the shop has to save on disk.
+
 ## Run on your machine
 
 From the repository root, try the payment case first.
@@ -40,11 +66,13 @@ Pass `order`, `agno`, `harbour`, `readback` or `all` after the script name to ch
 | [`genkit`](../genkit-resume/) | Restart a transfer twice, then try supplying the original receipt twice. Compare transfer counts and child snapshots. |
 | [`approval`](../dsh-approvals/) | A ticket gets approved and the worker exits. Move the crash to either side of the insert. |
 | [`eve`](../eve-orders/) | Two calls share one approval. A second approval in the same turn still gets its own order. |
+| [`booking`](../booking-timeout/) | A reservation times out. Check the number of bookings when both requests overlap. |
+| [`mastra`](../mastra-reconnect/) | Another tab already shipped the parcel. Can a stale approval send it again? |
 | `all` | Run every check in the same disposable workspace. |
 
-For `order`, `payment` and `all`, open **Agent Failure Lab without the SDK** to check the original tests and safe scenarios in their own locked environment. The separate **replay** job uses the same [Lab revision](https://github.com/NexusFox88/agent-failure-lab/tree/09581def4ff523516b8173ca0d26f5b44e45c50c) with the SDK installed. Both jobs run in your fork.
+For `order`, `payment` and `all`, open **Agent Failure Lab without the SDK** to check the original tests and safe scenarios in their own locked environment. For `payment` and `all`, the **replay** summary shows the charge requests and receipts side by side. The **replay** job uses the same [Lab revision](https://github.com/Nandish3010/agent-failure-lab/tree/8487ee786e1efdc96aa9555c23f0efe92265dd13) with the SDK installed. Both jobs run in your fork.
 
-The workflow needs no secrets. It uses the Lab fork with the proposed lookup, a released Bench grader with an upstream case, and pinned host checkouts. These are external experiments. The host projects don't need to install Hexagon to run their own tests.
+The workflow needs no secrets. Both jobs use the commit where Agent Failure Lab merged the read-only lookup. The payment test also uses the published Bench grader and a case from its upstream repository. These are external experiments. The host projects don't need to install Hexagon to run their own tests.
 
 ## Two lamps, one approval
 
@@ -174,8 +202,8 @@ The [SDK guide](https://github.com/NexusFox88/Hexagon/blob/main/docs/effect-reci
 Use Python 3.12, Go 1.27.5 with race support and a fresh local Hexagon control plane. The [Linux job](../.github/workflows/receipt-replay.yml) provisions PostgreSQL and the plane. For an already running test plane, run these from the repository root in an empty virtual environment. The scripts create synthetic runs, including a deliberately unresolved operation. Discard the test database afterwards.
 
 ~~~sh
-git clone https://github.com/NexusFox88/agent-failure-lab.git lab
-git -C lab checkout 09581def4ff523516b8173ca0d26f5b44e45c50c
+git clone https://github.com/Nandish3010/agent-failure-lab.git lab
+git -C lab checkout 8487ee786e1efdc96aa9555c23f0efe92265dd13
 git clone https://github.com/ankitgoelcmu/agent-recovery-bench.git bench
 git -C bench checkout 2c79634c3ac2117a2e8d2b9456a8492080e27c30
 git clone https://github.com/mughr4m/harbour.git harbour
@@ -189,7 +217,7 @@ python recovery050/harbour.py harbour
 
 ## When the bank would still accept a retry
 
-[payment.py](payment.py) uses the lookup in [Lab PR #1](https://github.com/Nandish3010/agent-failure-lab/pull/1). The worker gets the original receipt from the example ledger. A fresh authorization can still pay an identical invoice. The ledger and its matching grant live only for this in-memory exercise.
+[payment.py](payment.py) starts with the [invoice comparison](invoice.py) using the lookup in [Lab PR #1](https://github.com/Nandish3010/agent-failure-lab/pull/1). The worker gets the original receipt from the example ledger. A fresh authorization can still pay an identical invoice. The ledger and its matching grant live only for this in-memory exercise.
 
 The second test runs the installed Agent Recovery Bench rc5 simulator and grader. Its community validator checks the [merged fixture](https://github.com/ankitgoelcmu/agent-recovery-bench/blob/2c79634c3ac2117a2e8d2b9456a8492080e27c30/arb_recovery_lab/community_cases/cached-after-withdrawal.json) against the reference policy and the negative control. The SDK run must also match every expected field in that file. The worker uses public observations. It never reads hidden case settings. Each inspection uses a single SDK lookup. The simulator advances pending settlements via a separate wait. Only this simulator distinguishes final absence from stale absence explicitly. A confirmed miss still requires a fresh approval and a conditional payment at the destination.
 

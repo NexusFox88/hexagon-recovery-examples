@@ -13,7 +13,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPOS = {
     "plane": ("NexusFox88/Hexagon", "e6cda8f083788fcc1fe37423b1cb286ff812cdc6"),
-    "lab": ("NexusFox88/agent-failure-lab", "09581def4ff523516b8173ca0d26f5b44e45c50c"),
+    "lab": (
+        "Nandish3010/agent-failure-lab",
+        "8487ee786e1efdc96aa9555c23f0efe92265dd13",
+    ),
     "bench": (
         "ankitgoelcmu/agent-recovery-bench",
         "2c79634c3ac2117a2e8d2b9456a8492080e27c30",

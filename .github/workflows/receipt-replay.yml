@@ -23,8 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: NexusFox88/agent-failure-lab
-          ref: 09581def4ff523516b8173ca0d26f5b44e45c50c
+          repository: Nandish3010/agent-failure-lab
+          ref: 8487ee786e1efdc96aa9555c23f0efe92265dd13
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
@@ -32,6 +32,8 @@ jobs:
           version: latest-known
           require-checksums: true
       - run: uv sync --locked
+      - name: Check the upstream install has no Hexagon SDK
+        run: uv run --frozen --offline python -c "import importlib.util as u; assert u.find_spec('hexagon') is None"
       - run: uv run --frozen --offline python -m unittest discover -s tests -v
       - run: uv run --frozen --offline python -m agent_failure_lab --scenario all --mode safe --check
 
@@ -78,8 +80,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: env.SCENARIO == 'all' || env.SCENARIO == 'payment' || env.SCENARIO == 'order'
         with:
-          repository: NexusFox88/agent-failure-lab
-          ref: 09581def4ff523516b8173ca0d26f5b44e45c50c
+          repository: Nandish3010/agent-failure-lab
+          ref: 8487ee786e1efdc96aa9555c23f0efe92265dd13
           path: lab
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -222,7 +224,15 @@ jobs:
           run_case approval 'DSH session repair and a ticket approval across worker exits' node dsh-approvals/restart.mjs
           run_case eve 'Eve / changes to call ID after a committed order' node eve-orders/run.mjs
           run_case readback 'Growovo / one matching record or hold for review' env PYTHONPATH="$PWD/grow" python recovery050/readback.py
-          run_case payment 'Lab and ARB / withdrawn approval and stale lookups' python recovery050/payment.py
+          invoice_check() {
+            local report="$RUNNER_TEMP/payment-check.txt"
+            python recovery050/payment.py > "$report" || { cat "$report"; return 1; }
+            cat "$report"
+            printf '\n### One lost reply per invoice\n\n' >> "$GITHUB_STEP_SUMMARY"
+            grep '^|' "$report" >> "$GITHUB_STEP_SUMMARY" || return 1
+            echo >> "$GITHUB_STEP_SUMMARY"
+          }
+          run_case payment 'Lab and ARB / withdrawn approval and stale lookups' invoice_check
           run_case payment 'Lab and Recusal / recover the original refund reply after a worker exit' python recovery050/lab_refund.py
           run_case payment 'ARB / count overlapping refunds in the shop ledger' python recovery050/refund_overlap.py
           run_case payment 'Shop / worker exits before or after the refund commits' env PYTHONPATH="$PWD/bench" python recovery050/refund_restart.py
