@@ -155,6 +155,7 @@ def run_trial(case, root):
             check("refund_restart.py", source="bench")
         if "order" in cases:
             check("parallel_reviews.py")
+            check("dynamic_reviews.py")
             check("approved_lines.py")
             check("orders.py")
             check("late_order.py")

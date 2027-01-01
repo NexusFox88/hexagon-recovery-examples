@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
+from dynamic_reviews import trial as fan_out
 from hexagon import Hexagon
 from parallel_reviews import LINES, review
 
@@ -113,6 +114,52 @@ def trial(folder):
         )
 
 
+def same_target(folder):
+    decisions = {"red": False, "green": True, "blue": False}
+    answers = asyncio.run(
+        asyncio.wait_for(
+            fan_out(folder / "graph.db", ["blue", "green", "red"], decisions), 10
+        )
+    )
+    job = Hexagon.local().track("cart", str(uuid4()))
+    with closing(sqlite3.connect(folder / "shop.db")) as db:
+        db.executescript("""
+            CREATE TABLE reviews(line TEXT PRIMARY KEY, item TEXT, approved INTEGER);
+            INSERT INTO reviews VALUES ('red','lamp',0), ('green','lamp',1), ('blue','lamp',0);
+            CREATE TABLE shipments(line TEXT PRIMARY KEY, receipt TEXT NOT NULL);
+        """)
+        assert answers == decisions
+        # A swapped answer must not grant permission in the shop.
+        for line in ("red", "blue"):
+            swapped = dict(answers, green=False)
+            swapped[line] = True
+            assert checkout(db, job, line, swapped)["outcome"] == "blocked"
+        assert not db.execute("SELECT line FROM shipments").fetchall()
+        (folder / "dispatch.json").write_text(json.dumps([job.id, "green", answers]))
+        proc = subprocess.run(
+            [sys.executable, __file__, "--dispatch", str(folder)],
+            timeout=30,
+            check=False,
+        )
+        assert proc.returncode == 72
+        original = read(db, "green")
+        reader = Hexagon.local().tracked(job.id)
+        assert reader.operation("green").read()["state"] == "active"
+        for _ in range(2):
+            result = reader.operation("green").recover(
+                "lamp_v1", lambda _: read(db, "green")
+            )
+            assert (
+                result["outcome"] == "applied" and result["reply"] == original["reply"]
+            )
+        assert db.execute("SELECT line FROM shipments").fetchall() == [("green",)]
+        assert sum(e["type"] == "operation.applied" for e in reader.replay()) == 1
+        reader.finish()
+        print(
+            "Same target: green shipped once, red and blue blocked, receipt recovered twice"
+        )
+
+
 if __name__ == "__main__":
     if not __debug__:
         sys.exit("Run with assertions enabled.")
@@ -121,5 +168,7 @@ if __name__ == "__main__":
     elif len(sys.argv) == 1:
         with TemporaryDirectory() as tmp:
             trial(Path(tmp))
+        with TemporaryDirectory() as tmp:
+            same_target(Path(tmp))
     else:
         sys.exit("Run without arguments in the disposable test workspace.")

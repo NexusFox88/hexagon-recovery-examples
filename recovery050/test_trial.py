@@ -75,7 +75,13 @@ class TrialTests(unittest.TestCase):
         self.exercise("order")
         self.assertEqual(
             [Path(a[1]).name for a in self.calls if a[1].endswith(".py")],
-            ["parallel_reviews.py", "approved_lines.py", "orders.py", "late_order.py"],
+            [
+                "parallel_reviews.py",
+                "dynamic_reviews.py",
+                "approved_lines.py",
+                "orders.py",
+                "late_order.py",
+            ],
         )
         self.assertEqual(self.calls[-1][-1], "stop")
 

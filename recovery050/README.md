@@ -71,6 +71,21 @@ For the [shop test](approved_lines.py), choose `order` above. The shop keeps its
 
 This fixture has one cart and immutable decisions. In an app, scope each line to its tenant, cart and approved revision. Check permission inside the write transaction. An operation receipt can answer whether that line shipped. It cannot tell you which prompt a person meant to approve.
 
+### What if every task has the same name?
+
+[AtikshN tested three named branches](https://github.com/langchain-ai/langgraph/issues/10375#issuecomment-8281084694). What happens when a cart determines the number of reviews at runtime? Three calls to `Send("review", line)` give us three tasks named `review`. A dictionary keyed by task name keeps one interrupt ID.
+
+Run [the SQLite test](dynamic_reviews.py) from a clean checkout with Python 3.12. It needs no model or Hexagon installation.
+
+```sh
+python -m pip install langgraph==1.3.6 langgraph-checkpoint==4.4.2 langgraph-checkpoint-sqlite==3.1.2
+python recovery050/dynamic_reviews.py
+```
+
+All three children enter the decision node before any may call `interrupt`. We close SQLite and rebuild the graph. The new reader matches a unique cart line in each saved prompt to its interrupt ID. Missing, duplicate or unexpected references stop the batch. We check six orders at the interrupt, each with a different single approval for red, green or blue. The item is identical. The inputs include a distinct line reference, so this requires an application that can carry that reference.
+
+Choose `order` to run the shop check as well. Only green has approval. The shop refuses attempts to use it for red or blue. The worker exits after committing green. A new client reads back the same shipment twice. This exercise assumes a fixed set of pending tasks with one prompt each, all answered together. It does not test a cart edited mid-review.
+
 ## Two refunds at once
 
 A customer clicks twice. Does the second request arrive before the first refund shows up in the ledger? With [ARB’s racing shop](https://github.com/ankitgoelcmu/agent-recovery-bench/blob/2c79634c3ac2117a2e8d2b9456a8492080e27c30/arb_recovery_lab/examples/refund_tool_racing.py), the answer changes how much the customer gets back.

@@ -227,6 +227,7 @@ jobs:
           run_case payment 'ARB / count overlapping refunds in the shop ledger' python recovery050/refund_overlap.py
           run_case payment 'Shop / worker exits before or after the refund commits' env PYTHONPATH="$PWD/bench" python recovery050/refund_restart.py
           run_case order 'LangGraph / two identical lamps and one approval' python recovery050/parallel_reviews.py
+          run_case order 'LangGraph / three concurrent sends to one review node' python recovery050/dynamic_reviews.py
           run_case order 'Shop / recover the approved line after commit' python recovery050/approved_lines.py
           run_case order 'Queued order / empty lookup and late writer' python -I recovery050/test_late_order.py
           run_case order 'Queued order / worker exit and both commit orders' python recovery050/late_order.py
