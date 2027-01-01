@@ -24,6 +24,8 @@ The important assertion compares the reply on call-1 to the first saved order. T
 | `readback` | Only one of eight local snapshots establishes the original comment ID. |
 | `all` | Run every check in the same disposable workspace. |
 
+For `order`, `payment` and `all`, open **Agent Failure Lab without the SDK** to check the original tests and safe scenarios in their own locked environment. The separate **replay** job uses the same [Lab revision](https://github.com/NexusFox88/agent-failure-lab/tree/cbe073f4a0651939807b5ce1b35d2ff2f5ef73ae) with the SDK installed. Both jobs run in your fork.
+
 The workflow needs no secrets. It uses the Lab fork with the proposed lookup, a released Bench grader with an upstream case, and pinned host checkouts. These are external experiments. The host projects don't need to install Hexagon to run their own tests.
 
 ## Where the guard goes

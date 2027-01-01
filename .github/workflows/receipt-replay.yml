@@ -15,6 +15,26 @@ permissions:
   contents: read
 
 jobs:
+  lab-baseline:
+    name: Agent Failure Lab without the SDK
+    if: github.event_name == 'push' || inputs.scenario == 'all' || inputs.scenario == 'order' || inputs.scenario == 'payment'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: NexusFox88/agent-failure-lab
+          ref: cbe073f4a0651939807b5ce1b35d2ff2f5ef73ae
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
+          version: latest-known
+          require-checksums: true
+      - run: uv sync --locked
+      - run: uv run --frozen --offline python -m unittest discover -s tests -v
+      - run: uv run --frozen --offline python -m agent_failure_lab --scenario all --mode safe --check
+
   replay:
     env:
       SCENARIO: ${{ inputs.scenario || 'all' }}
