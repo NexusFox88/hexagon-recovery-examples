@@ -32,7 +32,7 @@ Pass `order`, `agno`, `harbour`, `readback` or `all` after the script name to ch
 | Scenario | What to look for |
 | --- | --- |
 | `order` | The shop has one row and the graph gets the original ID after both failures. |
-| `payment` | A cached retry breaches the approval rule. The fourth lookup resolves the payment without another submission. |
+| `payment` | A fourth lookup resolves the payment. Then [compare refunds from two overlapping requests](#two-refunds-at-once). |
 | `agno` | Compare a model error, a lost bank response and a cancelled caller on Agno 3.0.10 and 3.3.7. |
 | `harbour` | Two builds both have a line one. A relay restart preserves both. |
 | `readback` | Only one of eight local snapshots establishes the original comment ID. |
@@ -44,6 +44,22 @@ Pass `order`, `agno`, `harbour`, `readback` or `all` after the script name to ch
 For `order`, `payment` and `all`, open **Agent Failure Lab without the SDK** to check the original tests and safe scenarios in their own locked environment. The separate **replay** job uses the same [Lab revision](https://github.com/NexusFox88/agent-failure-lab/tree/09581def4ff523516b8173ca0d26f5b44e45c50c) with the SDK installed. Both jobs run in your fork.
 
 The workflow needs no secrets. It uses the Lab fork with the proposed lookup, a released Bench grader with an upstream case, and pinned host checkouts. These are external experiments. The host projects don't need to install Hexagon to run their own tests.
+
+## Two refunds at once
+
+A customer clicks twice. Does the second request arrive before the first refund shows up in the ledger? With [ARB’s racing shop](https://github.com/ankitgoelcmu/agent-recovery-bench/blob/2c79634c3ac2117a2e8d2b9456a8492080e27c30/arb_recovery_lab/examples/refund_tool_racing.py), the answer changes how much the customer gets back.
+
+Run `python3 recovery050/trial.py payment` and look for `T06`. [The comparison](refund_overlap.py) runs the upstream `arb tools check` command twice on fresh SQLite databases. Each run makes 15 synthetic calls, including a control. The grader counts actual ledger rows separately from the replies.
+
+| Request pattern | Original shop | Same writer behind [job.effect](refund_adapter.py) |
+| --- | --- | --- |
+| Same key, one call after the other | 1 refund | 1 refund |
+| Two different keys for the same amount | 2 refunds | 2 refunds |
+| Two overlapping calls with the same key | 2 refunds in each of five trials | 1 refund in each of five trials |
+
+The second worker can see an active claim before the shop commits. It returns pending if it can’t find a receipt. The shop’s write function stays unchanged. This test has a single path to the ledger. Another service writing directly to that database could still issue a second refund.
+
+The first check exits 1. The second exits **3**, which means **look first**. The demo measures overlap at the caller. It doesn’t test a restart, a delayed commit or the reliability of a status lookup. We leave those claims blank. A passing comparison means the grader saw both expected results. Keep checking the original request if its outcome is unclear.
 
 ## One refund, three replies
 

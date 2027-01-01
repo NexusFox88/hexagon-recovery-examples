@@ -13,6 +13,7 @@ From this checkout, run `python3 recovery050/trial.py` to see three different re
 | [Mastra reconnect](mastra-reconnect/) | The parcel shipped in a second tab. Why does the first tab still show a pending approval? |
 | [Genkit approval](genkit-resume/) | If we send the same tool result twice, do we get two transfers or two conversation branches? |
 | [Ticket approval after restart](dsh-approvals/) | The phone approved the ticket. Did the worker send it before it stopped? |
+| [Two refunds at once](recovery050/#two-refunds-at-once) | Sequential retries pass. What does the ledger say when the two calls overlap? |
 | [Refund after restart](recovery050/#one-refund-three-replies) | One refund in all three runs. Which worker gives the agent its original reply? |
 | [Withdrawn approval](recovery050/payment.py) | Can a bank return the right receipt for a request the worker had no right to send? |
 | [Eve connection tools](eve-orders/) | The call ID changes during recovery. Which of two identical orders was approved? |

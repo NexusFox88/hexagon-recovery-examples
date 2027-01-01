@@ -67,8 +67,6 @@ jobs:
           repository: ankitgoelcmu/agent-recovery-bench
           ref: 2c79634c3ac2117a2e8d2b9456a8492080e27c30
           path: bench
-          sparse-checkout: arb_recovery_lab/community_cases/cached-after-withdrawal.json
-          sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: env.SCENARIO == 'all' || env.SCENARIO == 'harbour'
@@ -209,6 +207,7 @@ jobs:
           run_case readback 'Growovo / one matching record or hold for review' env PYTHONPATH="$PWD/grow" python recovery050/readback.py
           run_case payment 'Lab and ARB / withdrawn approval and stale lookups' python recovery050/payment.py
           run_case payment 'Lab and Recusal / recover the original refund reply after a worker exit' python recovery050/lab_refund.py
+          run_case payment 'ARB / count overlapping refunds in the shop ledger' python recovery050/refund_overlap.py
           run_case order 'Queued order / empty lookup and late writer' python -I recovery050/test_late_order.py
           run_case order 'Queued order / worker exit and both commit orders' python recovery050/late_order.py
           run_case order 'Lab and LangGraph / lost reply and worker exit' python recovery050/orders.py
