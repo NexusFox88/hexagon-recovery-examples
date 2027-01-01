@@ -9,7 +9,7 @@ on:
         description: Which failure should the worker recover from?
         type: choice
         default: all
-        options: [all, payment, order, agno, harbour, readback, eve, approval, genkit, booking, mastra, agenthatch]
+        options: [all, payment, order, evidence, agno, harbour, readback, eve, approval, genkit, booking, mastra, agenthatch]
 
 permissions:
   contents: read
@@ -109,6 +109,24 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: env.SCENARIO == 'all' || env.SCENARIO == 'evidence'
+        with:
+          repository: xmohamedtariq/AgentCrashLab
+          ref: 3361321ad824d7a7c3a01abd9ff1d308490528d4
+          path: crashlab
+          persist-credentials: false
+      - name: Compare two identical order receipts without the SDK
+        if: env.SCENARIO == 'all' || env.SCENARIO == 'evidence'
+        run: |
+          python -m venv "$RUNNER_TEMP/evidence"
+          py="$RUNNER_TEMP/evidence/bin/python"
+          export PYTHONPATH="$PWD/crashlab"
+          "$py" recovery050/order_evidence.py --bare
+          "$py" -m pip install fastmcp==4.2.12
+          "$py" -c "import importlib.util as u; assert u.find_spec('hexagon') is None"
+          "$py" recovery050/order_evidence.py --fastmcp
+          "$py" -m pip install hexagon-agent-sdk==0.5.0
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
         if: env.SCENARIO == 'all' || env.SCENARIO == 'harbour'
         with:
@@ -118,7 +136,7 @@ jobs:
         with:
           node-version: "24"
       - run: python -m pip install -r recovery050/requirements.txt
-        if: env.SCENARIO != 'agno' && env.SCENARIO != 'eve' && env.SCENARIO != 'approval' && env.SCENARIO != 'genkit' && env.SCENARIO != 'booking' && env.SCENARIO != 'mastra' && env.SCENARIO != 'agenthatch'
+        if: env.SCENARIO != 'evidence' && env.SCENARIO != 'agno' && env.SCENARIO != 'eve' && env.SCENARIO != 'approval' && env.SCENARIO != 'genkit' && env.SCENARIO != 'booking' && env.SCENARIO != 'mastra' && env.SCENARIO != 'agenthatch'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: env.SCENARIO == 'all' || env.SCENARIO == 'agenthatch'
         with:
@@ -200,7 +218,7 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           case "$SCENARIO" in
-            all|readback|payment|order|harbour|agno|eve|approval|genkit|booking|mastra|agenthatch) ;;
+            all|readback|payment|order|evidence|harbour|agno|eve|approval|genkit|booking|mastra|agenthatch) ;;
             *) exit 2 ;;
           esac
           echo '## Recovery checks' >> "$GITHUB_STEP_SUMMARY"
@@ -236,6 +254,7 @@ jobs:
           run_case payment 'Lab and Recusal / recover the original refund reply after a worker exit' python recovery050/lab_refund.py
           run_case payment 'ARB / count overlapping refunds in the shop ledger' python recovery050/refund_overlap.py
           run_case payment 'Shop / worker exits before or after the refund commits' env PYTHONPATH="$PWD/bench" python recovery050/refund_restart.py
+          run_case evidence 'AgentCrashLab / order evidence before and after a worker exit' env PYTHONPATH="$PWD/crashlab" "$RUNNER_TEMP/evidence/bin/python" recovery050/order_evidence.py --sdk
           run_case order 'LangGraph / two identical lamps and one approval' python recovery050/parallel_reviews.py
           run_case order 'LangGraph / three concurrent sends to one review node' python recovery050/dynamic_reviews.py
           run_case order 'LangGraph / three identical approval prompts after reopening SQLite' python recovery050/identical_reviews.py

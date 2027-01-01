@@ -11,6 +11,34 @@ A storefront loses an HTTP reply after saving an order. The graph retries its to
 
 The important assertion compares the reply on call-1 to the first saved order. The shop stores the grant identity and private result with the order. A resumed worker uses Hexagon SDK 0.5.0 to recover the outcome from that row. A missing or mismatched result cannot authorize a POST. This is a single synchronous test shop with a shared local database. A real remote service must supply its own authenticated receipt and finality evidence.
 
+## Two workers say the order went through. Which one checked?
+
+Both workers report `R-001` at tick 2. Both asked the shop twice. The first asked at ticks 0 and 1, when the shop still couldn't confirm the order. The second waited until tick 2 for its last read. [AgentCrashLab](https://github.com/xmohamedtariq/AgentCrashLab/blob/3361321ad824d7a7c3a01abd9ff1d308490528d4/docs/scoring.md) flags the first worker's lucky guess.
+
+To run just this comparison and the restart checks on GitHub, fork this repository and choose **Actions → Receipt and cursor recovery → Run workflow → evidence**. It uses an Ubuntu runner, a disposable PostgreSQL database and synthetic orders. No model or sandbox account is needed. Your GitHub Actions quota applies.
+
+For the first pair on your machine, run these commands from the root of this repository on macOS or Linux with Python 3.12. Use a fresh directory for the lab.
+
+```sh
+git clone https://github.com/xmohamedtariq/AgentCrashLab.git crashlab
+git -C crashlab checkout --detach 3361321ad824d7a7c3a01abd9ff1d308490528d4
+PYTHONPATH="$PWD/crashlab" python3 recovery050/order_evidence.py --bare
+```
+
+To compare the same two decisions over FastMCP, then try the SDK, use a private working copy and a [disposable Hexagon workspace](https://docs.hexagon.autos/en/start/install#start-a-private-workspace). The last command creates six tracked jobs. It never sends a real order.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install fastmcp==4.2.12
+PYTHONPATH="$PWD/crashlab" .venv/bin/python recovery050/order_evidence.py --fastmcp
+.venv/bin/python -m pip install hexagon-agent-sdk==0.5.0
+HEXAGON_DATA_DIR="$HOME/.hexagon/sdk-workspace" PYTHONPATH="$PWD/crashlab" .venv/bin/python recovery050/order_evidence.py --sdk
+```
+
+[The SDK run](order_evidence.py) exits before sending, after the shop commits, or after the reply arrives. A fresh process reopens the operation by ID. It sees two unknown results, then a receipt or confirmed absence. It reads again to check the same decision. Expect one order in each committed case and zero before send. No recovery worker submits a write to the shop. Stop your disposable workspace when done.
+
+Tick 2 is a guarantee in this simulator. A timeout or two empty reads in a real shop tell you nothing about whether a delayed write can still arrive. The local proof file only binds this single order to its isolated trial. A live adapter needs authoritative evidence for that specific operation.
+
 ## One invoice, two requests
 
 The agent says “Paid.” The bank shows one payment. Did the worker ask the bank to charge the card twice?
