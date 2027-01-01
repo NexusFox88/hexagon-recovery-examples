@@ -36,6 +36,7 @@ Pass `order`, `agno`, `harbour`, `readback` or `all` after the script name to ch
 | `agno` | Compare a model error, a lost bank response and a cancelled caller on Agno 3.0.10 and 3.3.7. |
 | `harbour` | Two builds both have a line one. A relay restart preserves both. |
 | `readback` | Only one of eight local snapshots establishes the original comment ID. |
+| [`agenthatch`](../agenthatch-timeout/) | A seat reservation times out. Check how many tickets exist when the turn is saved, when the thread finishes and after retry. |
 | [`genkit`](../genkit-resume/) | Restart a transfer twice, then try supplying the original receipt twice. Compare transfer counts and child snapshots. |
 | [`approval`](../dsh-approvals/) | A ticket gets approved and the worker exits. Move the crash to either side of the insert. |
 | [`eve`](../eve-orders/) | Two calls share one approval. A second approval in the same turn still gets its own order. |

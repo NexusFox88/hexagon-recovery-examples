@@ -2,14 +2,14 @@ name: Receipt and cursor recovery
 on:
   push:
     branches: [main, trial/replay-main]
-    paths: ['mastra-reconnect/**', 'booking-timeout/**', 'genkit-resume/**', 'dsh-approvals/**', 'eve-orders/**', 'recovery050/**', '.github/workflows/receipt-replay.yml']
+    paths: ['agenthatch-timeout/**', 'mastra-reconnect/**', 'booking-timeout/**', 'genkit-resume/**', 'dsh-approvals/**', 'eve-orders/**', 'recovery050/**', '.github/workflows/receipt-replay.yml']
   workflow_dispatch:
     inputs:
       scenario:
         description: Which failure should the worker recover from?
         type: choice
         default: all
-        options: [all, payment, order, agno, harbour, readback, eve, approval, genkit, booking, mastra]
+        options: [all, payment, order, agno, harbour, readback, eve, approval, genkit, booking, mastra, agenthatch]
 
 permissions:
   contents: read
@@ -116,7 +116,23 @@ jobs:
         with:
           node-version: "24"
       - run: python -m pip install -r recovery050/requirements.txt
-        if: env.SCENARIO != 'agno' && env.SCENARIO != 'eve' && env.SCENARIO != 'approval' && env.SCENARIO != 'genkit' && env.SCENARIO != 'booking' && env.SCENARIO != 'mastra'
+        if: env.SCENARIO != 'agno' && env.SCENARIO != 'eve' && env.SCENARIO != 'approval' && env.SCENARIO != 'genkit' && env.SCENARIO != 'booking' && env.SCENARIO != 'mastra' && env.SCENARIO != 'agenthatch'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: env.SCENARIO == 'all' || env.SCENARIO == 'agenthatch'
+        with:
+          repository: agenthatch/agenthatch
+          ref: cd008f68cd3fb27e416966da96a6f8039f808084
+          path: hatch-src
+          persist-credentials: false
+      - name: Run the late booking without Hexagon
+        if: env.SCENARIO == 'all' || env.SCENARIO == 'agenthatch'
+        run: |
+          python -m venv "$RUNNER_TEMP/hatch"
+          py="$RUNNER_TEMP/hatch/bin/python"
+          "$py" -m pip install -r agenthatch-timeout/requirements.txt
+          "$py" -c "import importlib.util as u; assert u.find_spec('hexagon') is None"
+          PYTHONPATH="$PWD/hatch-src/agenthatch-core/src" "$py" agenthatch-timeout/run.py
+          "$py" -m pip install hexagon-agent-sdk==0.5.0
       - name: Check the booking worker without the SDK
         if: env.SCENARIO == 'all' || env.SCENARIO == 'booking'
         run: |
@@ -182,7 +198,7 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           case "$SCENARIO" in
-            all|readback|payment|order|harbour|agno|eve|approval|genkit|booking|mastra) ;;
+            all|readback|payment|order|harbour|agno|eve|approval|genkit|booking|mastra|agenthatch) ;;
             *) exit 2 ;;
           esac
           echo '## Recovery checks' >> "$GITHUB_STEP_SUMMARY"
@@ -199,6 +215,7 @@ jobs:
             fi
             echo "::endgroup::"
           }
+          run_case agenthatch 'AgentHatch / the worker books a seat after the checkpoint' env PYTHONPATH="$PWD/hatch-src/agenthatch-core/src" "$RUNNER_TEMP/hatch/bin/python" agenthatch-timeout/run.py --with-sdk
           run_case mastra 'Mastra / approval after another tab ships the parcel' node mastra-reconnect/run.mjs --with-sdk
           run_case booking 'Verilays / overlapping bookings and a lost reply' env PYTHONPATH="$PWD/verilays-src" "$RUNNER_TEMP/booking/bin/python" booking-timeout/run.py
           run_case genkit 'Genkit / two child snapshots and one bank receipt' node genkit-resume/run.mjs
