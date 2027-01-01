@@ -1,9 +1,14 @@
 # Agent recovery examples
 
-What can a reader recover after it loses the connection? These tests use a local Hexagon control plane, PostgreSQL and the Python or Node SDK. Upstream checkouts and the Railtracks release are pinned. They make no model calls.
+A checkout worker dies after the shop saves an order. The customer sees a spinner. When the worker comes back, does the shop get a second order?
+
+[Run the receipt tests](recovery050/) with Hexagon SDK 0.5.0. The tests use a disposable database, local HTTP servers and scripted model replies. No payment account or model key is needed.
 
 | Start here | What to watch for |
 | --- | --- |
+| [Order recovery](recovery050/orders.py) | Can LangGraph return the first order ID after the worker dies before its checkpoint? |
+| [Withdrawn approval](recovery050/payment.py) | Can a bank return the right receipt for a request the worker had no right to send? |
+| [Agno tools](recovery050/agno_disconnect.py) | The bank drops the connection after charging the card. Does the next tool call charge it again? |
 | [Stepwise restart](stepwise/) | A patch fails a boundary test while the workflow is down. Can the next process recover a repair or a rejection? |
 | [Late readers](observers/) | Does a snapshot change when a worker fails later? Does an old patch review ring twice? |
 | [Run readers](readers/) | What can a phone see after a restart? Which failed command can a debugger identify without the task logs? |
@@ -26,6 +31,7 @@ What can a reader recover after it loses the connection? These tests use a local
 
 [Inspect the Linux results](https://github.com/NexusFox88/hexagon-recovery-examples/actions/runs/52673401583) or [fork this repo](https://github.com/NexusFox88/hexagon-recovery-examples/fork). In your fork, open **Actions**, enable workflows if prompted, then choose a workflow and click **Run workflow** on `main`:
 
+- **Receipt and cursor recovery** runs the [five host scenarios](recovery050/#run-one-case) together or separately.
 - **Booking desk** checks the reservation after the worker and its SQLite fixture are gone.
 - **Quote replay** submits one Pactlane job twice and compares the reads.
 - **Brief citations** reads the public ExecScout MCP service. Coverage changes with the daily brief.

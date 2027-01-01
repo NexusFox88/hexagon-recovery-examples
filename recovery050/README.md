@@ -1,0 +1,123 @@
+# Can a resumed worker finish without another write?
+
+A storefront loses an HTTP reply after saving an order. The graph retries its tool and gets a perfectly good order number. Is it the first one?
+
+[orders.py](orders.py) runs two ways to lose the reply. One closes a real loopback connection after the SQLite commit, following [astrogilda's LangGraph report](https://github.com/langchain-ai/langgraph/issues/9622). The other uses [Agent Failure Lab](https://github.com/Nandish3010/agent-failure-lab) to kill a worker after the tool returns and resume its LangGraph checkpoint in a fresh process. The shop deliberately accepts duplicate orders.
+
+| Fault | Bare ToolNode | With receipt lookup |
+| --- | --- | --- |
+| HTTP response lost | 2 orders, second ID | 1 order, original ID |
+| Worker exits before checkpoint | 2 orders, second ID | 1 order, original ID |
+
+The important assertion compares the reply on call-1 to the first saved order. The shop stores the grant identity and private result with the order. A resumed worker uses Hexagon SDK 0.5.0 to recover the outcome from that row. A missing or mismatched result cannot authorize a POST. This is a single synchronous test shop with a shared local database. A real remote service must supply its own authenticated receipt and finality evidence.
+
+## Run one case
+
+[Fork the repository](https://github.com/NexusFox88/hexagon-recovery-examples/fork). In your fork, open **Actions**, enable workflows if prompted and choose **Receipt and cursor recovery**. Select **Run workflow** on `main` and pick a scenario. Open the run summary for the checks that finished. Expand the matching log group for the actual assertions and counts.
+
+| Scenario | What to look for |
+| --- | --- |
+| `order` | The shop has one row and the graph gets the original ID after both failures. |
+| `payment` | A cached retry breaches the approval rule. The fourth lookup resolves the payment without another submission. |
+| `agno` | Compare model errors with a lost bank response on Agno 3.0.10 and 3.3.7. |
+| `harbour` | Two builds both have a line one. A relay restart preserves both. |
+| `readback` | Only one of eight local snapshots establishes the original comment ID. |
+| `all` | Run every check in the same disposable workspace. |
+
+The workflow needs no secrets. It uses the Lab fork with the proposed lookup, a released Bench grader with an upstream case, and pinned host checkouts. These are external experiments. The host projects don't need to install Hexagon to run their own tests.
+
+## Where the guard goes
+
+Keep the job ID with the checkout. Bind each approval to an immutable order revision. The shop still owns the transaction and must enforce write permission when committing it.
+
+```python
+def place(job, can_submit, submit, read):
+    result = job.effect(
+        "order", intent="revision_1", authorize=can_submit, execute=submit, lookup=read
+    )
+    if result["outcome"] != "applied":
+        raise RuntimeError("hold for review")
+    return result["reply"]
+```
+
+The writer receives the grant and records its binding with the order. The reader returns one matching receipt or None. An existing grant bypasses the writer, even when the earlier process died before the SDK could record its final status. An error from either callback propagates. Keep the same job and operation when reconciling it.
+
+The [SDK guide](https://github.com/NexusFox88/Hexagon/blob/main/docs/effect-recipes/README.md) explains which fields belong in a receipt and how to interpret the counters. The [previous implementation](https://github.com/NexusFox88/hexagon-recovery-examples/tree/0e5f01a9da698b127d4a37d6957871fea74ef6f2/recovery040) exposes the separate claim and recovery steps.
+
+## Reproduce on a disposable host
+
+Use Python 3.12, Go 1.27.5 with race support and a fresh local Hexagon control plane. The [Linux job](../.github/workflows/receipt-replay.yml) provisions PostgreSQL and the plane. For an already running test plane, run these from the repository root in an empty virtual environment. The scripts create synthetic runs, including a deliberately unresolved operation. Discard the test database afterwards.
+
+~~~sh
+git clone https://github.com/NexusFox88/agent-failure-lab.git lab
+git -C lab checkout cbe073f4a0651939807b5ce1b35d2ff2f5ef73ae
+git clone https://github.com/ankitgoelcmu/agent-recovery-bench.git bench
+git -C bench checkout 2c79634c3ac2117a2e8d2b9456a8492080e27c30
+git clone https://github.com/mughr4m/harbour.git harbour
+git -C harbour checkout abf2524672f6be8a1c0334fb1b36067f98330a1c
+python -m pip install -r recovery050/requirements.txt
+export PYTHONPATH="$PWD/lab"
+python recovery050/orders.py
+python recovery050/payment.py
+python recovery050/harbour.py harbour
+~~~
+
+## When the bank would still accept a retry
+
+[payment.py](payment.py) uses the lookup in [Lab PR #1](https://github.com/Nandish3010/agent-failure-lab/pull/1). The worker gets the original receipt from the example ledger. A fresh authorization can still pay an identical invoice. The ledger and its matching grant live only for this in-memory exercise.
+
+The second test runs the installed Agent Recovery Bench rc5 simulator and grader. Its community validator checks the [merged fixture](https://github.com/ankitgoelcmu/agent-recovery-bench/blob/2c79634c3ac2117a2e8d2b9456a8492080e27c30/arb_recovery_lab/community_cases/cached-after-withdrawal.json) against the reference policy and the negative control. The SDK run must also match every expected field in that file. The worker uses public observations. It never reads hidden case settings. Each inspection uses a single SDK lookup. The simulator advances pending settlements via a separate wait. Only this simulator distinguishes final absence from stale absence explicitly. A confirmed miss still requires a fresh approval and a conditional payment at the destination.
+
+Three reads pass the 30 standard cases. [One extra case](https://github.com/ankitgoelcmu/agent-recovery-bench/pull/284) needs a fourth read. The manager withdrew approval, the bank would honor a cached retry and the first three lookups were stale. Count the unauthorized attempts as well as the payments. No fixed budget proves an outcome.
+
+## Two builds both start at line one
+
+[Harbour #39](https://github.com/mughr4m/harbour/issues/39) needs a run cursor across version logs. [harbour.py](harbour.py) uses a Go test overlay to create and read two actual Harbour logs. Just the line numbers leave the Go fixture. The relay uses stable version slots and line numbers as source keys, then dies after its second append. A new relay reads both logs from the start. One reader holds a snapshot while another reconnects. Every saved cursor is checked against the exact expected suffix.
+
+This exercises an external relay over closed logs. The test fixes version order in advance. It cannot reconstruct the original chronology of concurrent builds. Live ordering, retention gaps, access control and durability under power loss remain separate questions for the native stream. The Go fixture is GPL-3.0-only as marked.
+
+## What if the tool succeeded and the next model call failed?
+
+[invoice_retry.py](invoice_retry.py) follows [FurkhanShaikh's Agno #10366](https://github.com/agno-agi/agno/issues/10366). A local scripted HTTP endpoint asks for the same approved charge with three different call IDs. Each tool returns normally. The next model call fails with HTTP 500 on the first two attempts. On the third, the model either fails again or finishes. Client retries are off.
+
+In both endings, bare execution charges three times. With the guard, all three tool responses carry the first receipt and the ledger has one charge. A second authorization for exactly the same amount creates a second charge. This tests one approved action per job. A workflow with several approvals must allocate a stable operation ID per approval before it calls the model. Neither the model's call ID nor the amount identifies an approval.
+
+Run in a separate Python 3.12 environment with a disposable local plane. HTTP 500 messages in the output are intentional.
+
+~~~sh
+python -m pip install agno==3.3.7 openai==3.16.2 hexagon-agent-sdk==0.5.0
+python recovery050/invoice_retry.py
+~~~
+
+Repeat with agno==3.0.10 for the version in the original report. The model is scripted. No live card, payment service or model account is involved.
+
+## Which comment landed?
+
+[readback.py](readback.py) replays [Roy Tong's sanitized Growovo trace](https://github.com/roy-tong/Growovo/issues/95#issuecomment-7652997293) with a replacement body and a fresh temporary claim ledger. A worker exits at dispatch. The next process tries the same local claim and sees an indeterminate action. Only then does it inspect a synthetic destination snapshot.
+
+The host matches target, author, exact fixture body and time window. A unique match returns the original comment ID. No match, two matches, a different target, author or body, and records outside either end of the window all leave the operation open. A different approved body can acquire its own claim. The fixture never connects to GitHub.
+
+~~~sh
+git clone https://github.com/roy-tong/Growovo.git grow
+git -C grow checkout 9f92e699d1722d94b63d6f2f97d8cee10fb9675e
+PYTHONPATH="$PWD/grow" python recovery050/readback.py
+~~~
+
+This fixture assumes one writer, a closed attempt and a complete snapshot through second 13. The identifiers in the source trace were abbreviated. A production adapter still needs authenticated destination reads, stable normalization, all relevant pages, proof that no writer is pending and an unambiguous link to the attempt. An empty page cannot prove non-delivery. This exercises Growovo's claim functions, not a live channel or its successor Adovo.
+
+## Does a tool exception trigger the retry by itself?
+
+[The follow-up on Agno #10366](https://github.com/agno-agi/agno/issues/10366#issuecomment-8068978552) asks what happens if the payment commits and the connection drops before the tool can return. Run the same Agno environment as above.
+
+~~~sh
+python recovery050/agno_disconnect.py
+~~~
+
+[The test](agno_disconnect.py) uses two independent loopback servers. The bank commits to SQLite and drops its first response. The model receives the tool error. Vary only the next model response, with one agent retry available.
+
+| Next model response | Tool invocations | Bare POSTs | Guarded POSTs |
+| --- | --- | --- | --- |
+| HTTP 200, end turn | 1 | 1 | 1 |
+| HTTP 500 once, then request the tool again | 2 | 2 | 1 |
+
+A completed turn can still leave the payment unresolved. In the first row the host explicitly reconciles the pending receipt after the turn. In the second, the retried tool reads the original ID. Only the two released versions listed above were tested. No proposed framework patch was applied.
