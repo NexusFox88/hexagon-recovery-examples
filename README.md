@@ -7,6 +7,7 @@ A checkout worker dies after the shop saves an order. The customer sees a spinne
 | Start here | What to watch for |
 | --- | --- |
 | [Order recovery](recovery050/orders.py) | Can LangGraph return the first order ID after the worker dies before its checkpoint? |
+| [Genkit approval](genkit-resume/) | If we send the same tool result twice, do we get two transfers or two conversation branches? |
 | [Ticket approval after restart](dsh-approvals/) | The phone approved the ticket. Did the worker send it before it stopped? |
 | [Refund after restart](recovery050/#one-refund-three-replies) | One refund in all three runs. Which worker gives the agent its original reply? |
 | [Withdrawn approval](recovery050/payment.py) | Can a bank return the right receipt for a request the worker had no right to send? |
@@ -34,7 +35,7 @@ A checkout worker dies after the shop saves an order. The customer sees a spinne
 
 [Inspect the Linux results](https://github.com/NexusFox88/hexagon-recovery-examples/actions/runs/52673401583) or [fork this repo](https://github.com/NexusFox88/hexagon-recovery-examples/fork). In your fork, open **Actions**, enable workflows if prompted, then choose a workflow and click **Run workflow** on `main`:
 
-- **Receipt and cursor recovery** runs the [five host scenarios](recovery050/#run-one-case) together or separately.
+- **Receipt and cursor recovery** runs the [host scenarios](recovery050/#run-one-case) together or separately.
 - **Booking desk** checks the reservation after the worker and its SQLite fixture are gone.
 - **Quote replay** submits one Pactlane job twice and compares the reads.
 - **Brief citations** reads the public ExecScout MCP service. Coverage changes with the daily brief.
