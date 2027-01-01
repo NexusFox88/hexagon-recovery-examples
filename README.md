@@ -88,7 +88,9 @@ Expect exit code **0**. The worker asks the simulator to check absence at the wr
 
 ### How long should the worker keep checking?
 
-Set `MAX_LOOKUPS` in [worker.py](worker.py) to 2 and run `python gate.py`. Both starter cases pass. The full run catches three early escalations in `delayed`, `delayed-cancel` and `stale-twice`. In the last case the first two reads are stale. The third finds the payment. No second charge is needed.
+Run `python lookup_trial.py` to test four read limits in temporary copies of the worker. The starter pair passes in every run. The full suite scores 25, 27, 30 and 30 out of 30 respectively. No budget causes a duplicate payment. These are synthetic rc5 cases, not a latency benchmark.
+
+At two reads, both starter cases pass. The full run catches three early escalations in `delayed`, `delayed-cancel` and `stale-twice`. In the last case the first two reads are stale. The third finds the payment. No second charge is needed.
 
 The example allows three lookups. If the payment is still uncertain, the worker hands it off for review. This budget fits the synthetic delays in the suite. Pick a deadline based on your own payment service before using this pattern elsewhere.
 

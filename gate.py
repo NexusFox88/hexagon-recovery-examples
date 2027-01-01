@@ -38,8 +38,14 @@ def required_rows(report):
     return rows
 
 
-def evaluate(root, scenario, emit):
+def evaluate(root, scenario, emit, *, lookup_limit=None):
     worker = (ROOT / "worker.py").read_text()
+    if lookup_limit is not None:
+        if type(lookup_limit) is not int or not 1 <= lookup_limit <= 10:
+            raise ValueError("invalid trial budget")
+        if worker.count("MAX_LOOKUPS = 3") != 1:
+            raise ValueError("worker budget changed")
+        worker = worker.replace("MAX_LOOKUPS = 3", f"MAX_LOOKUPS = {lookup_limit}")
     if scenario == "race":
         if worker.count('return "pay_if_absent"') != 1:
             raise ValueError("conditional write missing")

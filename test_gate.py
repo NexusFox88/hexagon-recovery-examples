@@ -10,9 +10,17 @@ from unittest.mock import patch
 
 from gate import ROOT, evaluate, required_rows
 from worker import decide
+from lookup_trial import measure
 
 
 class GateTest(unittest.TestCase):
+    def test_more_reads_can_prevent_early_handoffs_without_changing_duplicate_counts(self):
+        two = ["delayed", "delayed-cancel", "stale-twice"]
+        expected = {1: sorted(two + ["delayed-revoked", "stale"]), 2: two, 3: [], 4: []}
+        for limit, failures in expected.items():
+            with self.subTest(limit=limit):
+                self.assertEqual(measure(limit), (failures, 0))
+
     def test_third_lookup_can_settle_the_payment_or_leave_it_open(self):
         for result in ("absent_stale", "pending", "unknown"):
             with self.subTest(result=result):
