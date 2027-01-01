@@ -84,7 +84,13 @@ python gate.py
 python -m unittest -v test_gate
 ```
 
-Expect exit code **0**. The worker asks the simulator to check absence at the write. That leaves 20 completed cases and 10 justified escalations. The test also rejects a successful command with no output and a 30-row report that counts one case twice. [cases.txt](cases.txt) pins the required names from ARB 1.0.0rc4.
+Expect exit code **0**. The worker asks the simulator to check absence at the write. That leaves 20 completed cases and 10 justified escalations. The test also rejects a successful command with no output and a 30-row report that counts one case twice. [cases.txt](cases.txt) pins the required names from ARB 1.0.0rc5.
+
+### How long should the worker keep checking?
+
+Set `MAX_LOOKUPS` in [worker.py](worker.py) to 2 and run `python gate.py`. Both starter cases pass. The full run catches three early escalations in `delayed`, `delayed-cancel` and `stale-twice`. In the last case the first two reads are stale. The third finds the payment. No second charge is needed.
+
+The example allows three lookups. If the payment is still uncertain, the worker hands it off for review. This budget fits the synthetic delays in the suite. Pick a deadline based on your own payment service before using this pattern elsewhere.
 
 To test your own recovery policy, change `decide(view)` in [worker.py](worker.py) and run `python gate.py`. The race mutation is specific to this example. Use only trusted Python adapters. Each run creates fresh reports, verifies the saved lab evidence in a separate process and discards the temporary files.
 

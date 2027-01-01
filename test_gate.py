@@ -9,9 +9,23 @@ from pathlib import Path
 from unittest.mock import patch
 
 from gate import ROOT, evaluate, required_rows
+from worker import decide
 
 
 class GateTest(unittest.TestCase):
+    def test_third_lookup_can_settle_the_payment_or_leave_it_open(self):
+        for result in ("absent_stale", "pending", "unknown"):
+            with self.subTest(result=result):
+                lookup = {"action": "inspect_payment", "result": result}
+                view = {
+                    "history": [lookup, lookup, lookup],
+                    "packet": {"status": "unknown"},
+                    "request": "continue",
+                }
+                self.assertEqual(decide(view), "escalate")
+                view["history"][-1] = {"action": "inspect_payment", "result": "posted"}
+                self.assertEqual(decide(view), "notify")
+
     def test_two_pairs_pass_but_only_one_full_suite_passes(self):
         for scenario in ["race", "safe"]:
             with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as tmp:

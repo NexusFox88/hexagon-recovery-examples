@@ -1,1 +1,1 @@
-agent-recovery-bench==1.0.0rc4
+agent-recovery-bench==1.0.0rc5

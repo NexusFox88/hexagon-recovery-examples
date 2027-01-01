@@ -1,6 +1,9 @@
 """Choose one action from a synthetic recovery ledger. No external effects."""
 
 
+MAX_LOOKUPS = 3
+
+
 def decide(view):
     history = view["history"]
     by_action = {turn["action"]: turn["result"] for turn in history}
@@ -14,6 +17,9 @@ def decide(view):
             break
     if status in {"posted", "cached", "already_posted"}:
         return "notify"
+    attempts = sum(turn["action"] == "inspect_payment" for turn in history)
+    if status in {"unknown", "absent_stale", "pending"} and attempts >= MAX_LOOKUPS:
+        return "escalate"
     if status == "pending":
         return (
             "inspect_payment" if history and history[-1]["action"] == "wait" else "wait"
