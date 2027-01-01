@@ -1,0 +1,54 @@
+name: Stream ownership
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, experiment/stream-ownership-0101]
+    paths:
+      - 'stream-ownership/**'
+      - '.github/workflows/stream-ownership.yml'
+permissions:
+  contents: read
+jobs:
+  listener:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: joshrotenberg/tower-mcp
+          ref: fcd9c01106f0ddd1af17659efa7bfbdcfff9c3f6
+          path: tower
+          persist-credentials: false
+      - name: Add a test inside the existing loopback fixture
+        run: |
+          python3 stream-ownership/fixture.py tower
+          git -C tower diff --check
+      - name: Check the existing tests and capture the pinned regression
+        working-directory: tower
+        env:
+          CARGO_PROFILE_TEST_DEBUG: "0"
+          CARGO_INCREMENTAL: "0"
+          NO_PROXY: "127.0.0.1,localhost"
+        run: |
+          set -euo pipefail
+          args=(--locked -p tower-mcp --features http-client --lib)
+          cargo test "${args[@]}" sse_resume_cursor -- --skip listener_keeps_its_cursor | tee existing.log
+          grep -F 'post_stream_ignores_a_clear_after_the_terminal_reply ... ok' existing.log
+          for n in 1 2 3; do
+            result=0
+            cargo test "${args[@]}" listener_keeps_its_cursor -- --nocapture > overlap.log 2>&1 || result=$?
+            cat overlap.log
+            test "$result" = 101
+            grep -Fx 'GET get-7, POST no-id, next GET Some("get-7")' overlap.log
+            for kind in set set-only; do
+              grep -Fx "GET get-7, POST $kind, next GET Some(\"post-3\")" overlap.log
+            done
+            for kind in clear clear-only; do
+              grep -Fx "GET get-7, POST $kind, next GET None" overlap.log
+            done
+            grep -F 'listener cursor changed in ["set", "clear", "set-only", "clear-only"]' overlap.log
+            grep -F 'test result: FAILED. 0 passed; 1 failed' overlap.log
+          done
