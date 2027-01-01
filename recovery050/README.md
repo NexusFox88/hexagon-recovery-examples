@@ -22,6 +22,7 @@ The important assertion compares the reply on call-1 to the first saved order. T
 | `agno` | Compare a model error, a lost bank response and a cancelled caller on Agno 3.0.10 and 3.3.7. |
 | `harbour` | Two builds both have a line one. A relay restart preserves both. |
 | `readback` | Only one of eight local snapshots establishes the original comment ID. |
+| [`approval`](../dsh-approvals/) | A ticket gets approved and the worker exits. Move the crash to either side of the insert. |
 | [`eve`](../eve-orders/) | Two calls share one approval. A second approval in the same turn still gets its own order. |
 | `all` | Run every check in the same disposable workspace. |
 

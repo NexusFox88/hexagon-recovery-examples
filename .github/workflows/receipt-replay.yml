@@ -2,14 +2,14 @@ name: Receipt and cursor recovery
 on:
   push:
     branches: [main, trial/replay-main]
-    paths: ['eve-orders/**', 'recovery050/**', '.github/workflows/receipt-replay.yml']
+    paths: ['dsh-approvals/**', 'eve-orders/**', 'recovery050/**', '.github/workflows/receipt-replay.yml']
   workflow_dispatch:
     inputs:
       scenario:
         description: Which failure should the worker recover from?
         type: choice
         default: all
-        options: [all, payment, order, agno, harbour, readback, eve]
+        options: [all, payment, order, agno, harbour, readback, eve, approval]
 
 permissions:
   contents: read
@@ -111,7 +111,7 @@ jobs:
         with:
           node-version: "24"
       - run: python -m pip install -r recovery050/requirements.txt
-        if: env.SCENARIO != 'agno' && env.SCENARIO != 'eve'
+        if: env.SCENARIO != 'agno' && env.SCENARIO != 'eve' && env.SCENARIO != 'approval'
       - name: Install the original and current Agno versions in isolation
         if: env.SCENARIO == 'all' || env.SCENARIO == 'agno'
         run: |
@@ -120,6 +120,9 @@ jobs:
             "$RUNNER_TEMP/agno-$version/bin/python" -m pip install "agno==$version" openai==3.16.2 hexagon-agent-sdk==0.5.0
           done
       - run: npm ci --prefix plane --no-audit --no-fund
+      - name: Install the session repair and SDK packages
+        if: env.SCENARIO == 'all' || env.SCENARIO == 'approval'
+        run: npm ci --prefix dsh-approvals --ignore-scripts --no-audit --no-fund
       - name: Check the order handler and bundle Eve's connection resolver
         if: env.SCENARIO == 'all' || env.SCENARIO == 'eve'
         run: |
@@ -153,7 +156,7 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           case "$SCENARIO" in
-            all|readback|payment|order|harbour|agno|eve) ;;
+            all|readback|payment|order|harbour|agno|eve|approval) ;;
             *) exit 2 ;;
           esac
           echo '## Recovery checks' >> "$GITHUB_STEP_SUMMARY"
@@ -170,6 +173,7 @@ jobs:
             fi
             echo "::endgroup::"
           }
+          run_case approval 'DSH session repair and a ticket approval across worker exits' node dsh-approvals/restart.mjs
           run_case eve 'Eve / changes to call ID after a committed order' node eve-orders/run.mjs
           run_case readback 'Growovo / one matching record or hold for review' env PYTHONPATH="$PWD/grow" python recovery050/readback.py
           run_case payment 'Lab and ARB / withdrawn approval and stale lookups' python recovery050/payment.py

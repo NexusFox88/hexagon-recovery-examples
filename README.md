@@ -7,6 +7,7 @@ A checkout worker dies after the shop saves an order. The customer sees a spinne
 | Start here | What to watch for |
 | --- | --- |
 | [Order recovery](recovery050/orders.py) | Can LangGraph return the first order ID after the worker dies before its checkpoint? |
+| [Ticket approval after restart](dsh-approvals/) | The phone approved the ticket. Did the worker send it before it stopped? |
 | [Refund after restart](recovery050/#one-refund-three-replies) | One refund in all three runs. Which worker gives the agent its original reply? |
 | [Withdrawn approval](recovery050/payment.py) | Can a bank return the right receipt for a request the worker had no right to send? |
 | [Eve connection tools](eve-orders/) | The call ID changes during recovery. Which of two identical orders was approved? |

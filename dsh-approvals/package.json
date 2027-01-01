@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "name": "dsh-approval-restart",
+  "type": "module",
+  "dependencies": {
+    "@deepseek-ai/dsh-session": "0.4.0-rc.2",
+    "@hexagon_ai/sdk": "0.5.0"
+  }
+}
