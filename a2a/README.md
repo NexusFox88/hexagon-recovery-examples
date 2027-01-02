@@ -58,3 +58,24 @@ Only the test harness sees the middle column. In the first three rows a recovery
 In [dispatch](replay.py), the recorder commits a fresh attempt ID just before the blocking call. The app saves that reference **with** the returned task. After a restart, the gateway validates the receipt against the operation, then uses the saved reference for every observation. If it crashes after saving the reply but before updating the audit, the next read fills the gap. A second sender can reuse the original message ID and still see only their own result.
 
 This fixture uses one handler call per dispatch, with no hidden transport retries. A wrapper above a retry loop can miss attempts. A prepared send row alone can't establish that a request reached the agent. No model or payment provider is involved. The journal contains identifiers. The test uses temporary synthetic records and prints counts only. Keep real journals private.
+
+## Can the sender recover from a copy of the gateway database?
+
+The gateway dies just after it commits the receipt. The sender still has an
+open attempt. This time the test asks Hexagon to validate the stored grant
+and takes a SQLite backup. It runs the [watcher's SQL view](https://github.com/szymonsheng2045/agent-cost-checks/blob/dbfef6b7d360c0468018bec76f81800d31ab0fe6/examples/incidents/hexagon_view.sql)
+on that copy and leaves the sender journal for the watcher to reconcile.
+
+The same message ID appears in two scopes. Only the original sender should
+recover a receipt. Reopening the watcher must leave the journal at one
+observation. The application receipt tells us the send completed. It cannot
+tell us whether a separate charge went through.
+
+Use the disposable workspace and Python environment above. The checker runs
+locally. No hosted account or notification channel is involved.
+
+```sh
+git clone https://github.com/szymonsheng2045/agent-cost-checks.git receipt-checks
+git -C receipt-checks checkout --detach dbfef6b7d360c0468018bec76f81800d31ab0fe6
+.venv/bin/python a2a/receipt_copy.py receipt-checks
+```

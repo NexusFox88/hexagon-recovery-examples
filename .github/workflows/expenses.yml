@@ -78,3 +78,4 @@ jobs:
           test -s "$HEXAGON_DATA_DIR/connection.json"
           cd ..
           python expenses/check.py agentest-src
+          python expenses/reverse.py agentest-src

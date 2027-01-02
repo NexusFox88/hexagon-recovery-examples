@@ -44,3 +44,13 @@ git clone https://github.com/srpadmanabhuni/agentest.git agentest-src
 git -C agentest-src checkout --detach 6b7e04b42d11ad0bb8b1a68eda93ca34bfc33264
 python expenses/check.py agentest-src
 ```
+
+## What if the last lookup finishes first?
+
+With the same setup, run `python expenses/reverse.py agentest-src`. This
+writes one more synthetic run. All 257 calls use the same tool. The first
+two never answer. The rest finish in reverse order, with one error on the
+third call. The test reads the trace back through agentest's recorder and
+checks the arguments, result and error flag on every call. Two negative
+controls feed the importer a duplicate result and a result without a call.
+Both must be rejected.

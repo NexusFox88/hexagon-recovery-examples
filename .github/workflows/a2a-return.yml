@@ -45,6 +45,12 @@ jobs:
           ref: ec43b31cd974bc830c96d457fdbe929f721aa797
           path: audit-checks
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: szymonsheng2045/agent-cost-checks
+          ref: dbfef6b7d360c0468018bec76f81800d31ab0fe6
+          path: receipt-checks
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
@@ -80,3 +86,4 @@ jobs:
           cd ..
           python a2a/replay.py checks/check.py
           python a2a/audit.py audit-checks
+          python a2a/receipt_copy.py receipt-checks
