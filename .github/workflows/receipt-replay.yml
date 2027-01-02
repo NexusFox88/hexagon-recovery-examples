@@ -71,6 +71,13 @@ jobs:
           path: bench
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: env.SCENARIO == 'all' || env.SCENARIO == 'payment'
+        with:
+          repository: ankitgoelcmu/agent-recovery-bench
+          ref: 91ea449e9465872464ca64ef28d31a490c171142
+          path: t07-shop
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: env.SCENARIO == 'all' || env.SCENARIO == 'harbour'
         with:
           repository: mughr4m/harbour
@@ -253,6 +260,7 @@ jobs:
           run_case payment 'Lab and ARB / withdrawn approval and stale lookups' invoice_check
           run_case payment 'Lab and Recusal / recover the original refund reply after a worker exit' python recovery050/lab_refund.py
           run_case payment 'ARB / count overlapping refunds in the shop ledger' python recovery050/refund_overlap.py
+          run_case payment 'T07 / HTTP deadline before commit' env PYTHONPATH="$PWD/t07-shop" python recovery050/refund_timeout.py
           run_case payment 'Shop / worker exits before or after the refund commits' env PYTHONPATH="$PWD/bench" python recovery050/refund_restart.py
           run_case evidence 'AgentCrashLab / order evidence before and after a worker exit' env PYTHONPATH="$PWD/crashlab" "$RUNNER_TEMP/evidence/bin/python" recovery050/order_evidence.py --sdk
           run_case order 'LangGraph / two identical lamps and one approval' python recovery050/parallel_reviews.py

@@ -321,3 +321,26 @@ python recovery050/agno_cancel.py
 The first `arun` raises `CancelledError` while the payment thread is still waiting. The test releases the socket and waits for that thread to exit. A plain resubmission produces two payments. With the same invoice ID and operation ID, the second agent reads the original receipt. Check for `POSTs=1, payments=1, original receipt=True`.
 
 The host decides whether to reopen the invoice. This is an explicit second request. Cancelling a coroutine that awaits `asyncio.to_thread` leaves the synchronous writer running. Keep the authorization with the invoice and reconcile before offering another charge. The test bank uses SQLite on loopback and both model responses are scripted.
+
+## T07: the client gives up before the refund commits
+
+The [three-round test](refund_timeout.py) starts a loopback HTTP worker and
+a fresh SQLite shop for each order. Once the insert is open, the caller gives
+the response 500 ms. Its socket times out and closes. A second worker can
+issue refunds and retries the same key while the insert is still open.
+The test releases the transaction only after the retry returns `pending`.
+The next lookup must return `done`. Calls to the shop writer and committed
+ledger rows are counted separately.
+
+Choose **payment** in the Receipt and cursor recovery workflow. To run only
+these three synthetic refunds from the repository root, use a disposable
+local workspace with `HEXAGON_DATA_DIR` set and Python SDK 0.5.0 installed:
+
+```sh
+git clone https://github.com/ankitgoelcmu/agent-recovery-bench.git t07-shop
+git -C t07-shop checkout --detach 91ea449e9465872464ca64ef28d31a490c171142
+PYTHONPATH="$PWD/t07-shop" python recovery050/refund_timeout.py
+```
+
+The [worker exit tests](refund_restart.py) run separately. They stop the
+process on either side of commit. Here the worker survives all three timeouts.
