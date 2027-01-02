@@ -79,3 +79,30 @@ git clone https://github.com/szymonsheng2045/agent-cost-checks.git receipt-check
 git -C receipt-checks checkout --detach dbfef6b7d360c0468018bec76f81800d31ab0fe6
 .venv/bin/python a2a/receipt_copy.py receipt-checks
 ```
+
+## Did the consumer already take the file?
+
+Run this with the same disposable workspace as above. It uses the
+[agent-cost-checks](https://github.com/szymonsheng2045/agent-cost-checks/tree/425d59c16a1425622d8097f994c7aed22baa503d)
+loopback HTTPS fixture, its local handoff report, and two Hexagon runs.
+You need OpenSSL on PATH. All files and database rows are synthetic.
+
+```sh
+git clone https://github.com/szymonsheng2045/agent-cost-checks.git handoff-checks
+git -C handoff-checks checkout --detach 425d59c16a1425622d8097f994c7aed22baa503d
+PYTHONPATH="$PWD/handoff-checks:$PWD/handoff-checks/tests" .venv/bin/python a2a/export_handoff.py
+```
+
+- **Moved CSV.** The consumer moves the file and saves the import and its
+  acknowledgement in one SQLite transaction. The empty source path leaves
+  the sender on hold. Even a one-byte change to a same-length request fails
+  the match. Reading the original acknowledgement resolves the operation
+  and the watcher suppresses a repeat.
+- **Expired key.** The destination remembers a key for three seconds. A
+  matching guarantee makes a retry a candidate for review. It never grants
+  permission to send. Reopening the report after expiry puts it on hold,
+  even before another poll. A control on a separate database copy repeats
+  the write after expiry and leaves two rows. The guarded path has one.
+
+The consumer owns the acknowledgement in this example. The watcher only
+reads evidence. No hosted monitoring or notification service is involved.

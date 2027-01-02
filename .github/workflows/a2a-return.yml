@@ -51,6 +51,12 @@ jobs:
           ref: dbfef6b7d360c0468018bec76f81800d31ab0fe6
           path: receipt-checks
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: szymonsheng2045/agent-cost-checks
+          ref: 425d59c16a1425622d8097f994c7aed22baa503d
+          path: handoff-checks
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
@@ -87,3 +93,4 @@ jobs:
           python a2a/replay.py checks/check.py
           python a2a/audit.py audit-checks
           python a2a/receipt_copy.py receipt-checks
+          PYTHONPATH="$PWD/handoff-checks:$PWD/handoff-checks/tests" python a2a/export_handoff.py
