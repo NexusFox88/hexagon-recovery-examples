@@ -35,13 +35,17 @@ def writer(order, crash, inserted, release):
 
     def send(*args):
         assert write(*args) == "done"
-        os._exit(72)  # Committed, but the SDK has not seen a receipt.
+        if crash == "after":
+            os._exit(72)  # Committed, but the SDK has not seen a receipt.
 
     with (
         patch.object(app.shop, "connect", instrument),
         patch.object(app.shop, "write", send),
     ):
-        app.write(order + "-a", order, 500)
+        reply = app.write(order + "-a", order, 500)
+        if crash is None:
+            assert reply == "done"
+            return
     raise AssertionError("Writer did not reach the crash point")
 
 
@@ -57,11 +61,17 @@ def check(crash):
     try:
         assert inserted.wait(15)
         assert app.lookup(key, order) == "absent" and app.effects(order) == []
-        assert app.recover(key, order, 500) == "pending"
+        # B has permission to write. Checking only recover() would hide a
+        # bug where the ordinary retry path dispatched a second refund.
+        with patch.object(app.shop, "write", wraps=app.shop.write) as retry:
+            assert app.write(key, order, 500) == "pending"
+            assert app.recover(key, order, 500) == "pending"
+            retry.assert_not_called()
+        assert app.effects(order) == []
         assert child.is_alive()
         release.set()
         child.join(10)
-        assert child.exitcode == (71 if crash == "before" else 72)
+        assert child.exitcode == {"before": 71, "after": 72, None: 0}[crash]
     finally:
         if child.is_alive():
             child.kill()
@@ -73,13 +83,13 @@ def check(crash):
             "SELECT run FROM refund_jobs WHERE ref = ?", (order,)
         ).fetchone()
         op = app.Hexagon.local().tracked(run).operation(key)
-        assert op.read()["state"] == "active"
+        assert op.read()["state"] == ("applied" if crash is None else "active")
         # Forbid any second call to the underlying writer, even if its own
         # lookup could mask the second invocation.
         with patch.object(
             app.shop, "write", side_effect=AssertionError("redispatched")
         ) as send:
-            expected = "done" if crash == "after" else "pending"
+            expected = "pending" if crash == "before" else "done"
             for _ in range(2):
                 assert app.recover(key, order, 500) == expected
             assert app.write(key, order, 500) == expected
@@ -93,7 +103,7 @@ def check(crash):
         assert len(attempts) == 1
         result = op.read()
         rows = app.effects(order)
-        if crash == "after":
+        if crash != "before":
             assert result["state"] == "applied"
             assert attempts == [(result["receipt_id"], result["stop_id"])]
             (row,) = rows
@@ -112,6 +122,8 @@ def check(crash):
         assert app.write(key, order, 500) == "refused"
         assert app.effects(order) == rows and not app.effects(other)
         assert db.execute("SELECT COUNT(*) FROM attempts").fetchone() == (1,)
+        if crash is None:
+            return "| normal commit | pending | done | 1 | 1 |"
         return (
             f"| {crash} commit | pending | {expected} | {len(attempts)} | {len(rows)} |"
         )
@@ -127,7 +139,7 @@ if __name__ == "__main__":
         "| Worker exit | During write | On reopen | Dispatches | Ledger rows |",
         "| --- | --- | --- | --- | --- |",
     ]
-    for point in ("before", "after"):
+    for point in (None, "before", "after"):
         with TemporaryDirectory() as root:
             try:
                 os.chdir(root)

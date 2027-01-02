@@ -168,16 +168,17 @@ The first check exits 1. The second exits **3**, which means **look first**. The
 
 A customer refreshes the page while a $5 refund is still being written. The shop can’t see the refund yet. What should the page say?
 
-Choose **payment** in [Run one case](#run-one-case) or run `python3 recovery050/trial.py payment`. Look for **What did the customer see?** in the summary. The [test](refund_restart.py) pauses a SQLite insert and lets another process check the order. It then kills the writer on either side of the commit.
+Choose **payment** in [Run one case](#run-one-case) or run `python3 recovery050/trial.py payment`. Look for **What did the customer see?** in the summary. The [test](refund_restart.py) pauses a SQLite insert. While the transaction is open, a second process calls the same write endpoint with the same refund key. It has permission to refund the order. A spy checks that it never reaches the shop’s writer. Only then does the first process get to finish.
 
-| When the writer exits | What the reader sees while the insert is open | What it sees on return | Refunds |
+| What happens to the writer | What the reader sees while the insert is open | What it sees on return | Refunds |
 | --- | --- | --- | --- |
-| Just before commit | pending | pending | 0 |
-| Just after commit | pending | done | 1 |
+| Commits and returns | pending | done | 1 |
+| Exits just before commit | pending | pending | 0 |
+| Exits just after commit | pending | done | 1 |
 
 The reader only has the order, the approved amount and the original refund key. The [shop](refund_adapter.py) saves the Run ID with the order. Calling `recover(key, order, 500)` can settle an existing claim, but it can’t start another refund. Try the other valid key on that order and the reader gets `refused`.
 
-In the first row the test can see that SQLite rolled back. The reader only knows it has no receipt. It leaves the claim open for investigation. In the second row the reader checks the original receipt twice. Neither read calls the writer again.
+In the second row the test can see that SQLite rolled back. The reader only knows it has no receipt. It leaves the claim open for investigation. In the last row the reader checks the original receipt twice. Neither read calls the writer again.
 
 This is a separate host experiment with one writer path and one local ledger. It leaves the Bench score above unchanged. A remote payment processor would need to supply its own receipt and a way to check final status.
 
