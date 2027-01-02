@@ -10,6 +10,8 @@ Run `python3 recovery050/trial.py` to see three different replies to the same re
 
 | Start here | What to watch for |
 | --- | --- |
+| [A refund that arrives late](recovery050/#reproduce-one-partner-report-locally) | Run `python3 recovery050/trial.py t07` to count writer calls and committed refunds separately. |
+| [A missing export](a2a/#did-the-consumer-already-take-the-file) | Run `python3 recovery050/trial.py handoff` to follow a moved file and an expired key. |
 | [A2A sender receipts](a2a/#can-the-sender-account-for-each-attempt) | If a second send succeeds, can you still spot the first missing reply? |
 | [Two views in one app](stream-ownership/) | If you clear the second view, can the first one still reopen after row seven? |
 | [A seat booked after the checkpoint](agenthatch-timeout/) | Can AgentHatch finish a turn while a timed-out tool is still working? |

@@ -21,12 +21,22 @@ REPOS = {
         "ankitgoelcmu/agent-recovery-bench",
         "2c79634c3ac2117a2e8d2b9456a8492080e27c30",
     ),
+    "t07-shop": (
+        "ankitgoelcmu/agent-recovery-bench",
+        "91ea449e9465872464ca64ef28d31a490c171142",
+    ),
+    "handoff-checks": (
+        "szymonsheng2045/agent-cost-checks",
+        "425d59c16a1425622d8097f994c7aed22baa503d",
+    ),
     "harbour": ("mughr4m/harbour", "abf2524672f6be8a1c0334fb1b36067f98330a1c"),
     "grow": ("roy-tong/Growovo", "9f92e699d1722d94b63d6f2f97d8cee10fb9675e"),
 }
 SOURCES = {
     "payment": ["lab", "bench"],
     "order": ["lab"],
+    "t07": ["t07-shop"],
+    "handoff": ["handoff-checks"],
     "agno": [],
     "harbour": ["harbour"],
     "readback": ["grow"],
@@ -156,6 +166,17 @@ def run_trial(case, root):
             check("lab_refund.py")
             check("refund_overlap.py", source="bench")
             check("refund_restart.py", source="bench")
+        if "t07" in cases:
+            check("refund_timeout.py", source="t07-shop")
+        if "handoff" in cases:
+            checks = root / "handoff-checks"
+            print("\nRunning export_handoff.py", flush=True)
+            run(
+                py,
+                HERE.parent / "a2a" / "export_handoff.py",
+                PYTHONPATH=os.pathsep.join(map(str, (checks, checks / "tests"))),
+                HEXAGON_DATA_DIR=str(data),
+            )
         if "order" in cases:
             check("parallel_reviews.py")
             check("dynamic_reviews.py")
@@ -219,9 +240,12 @@ def main():
         ("linux", "x86_64"),
     ) or os.getuid() == 0:
         parser.error("Use a non-root account on Apple silicon or Linux x86-64.")
-    for tool in ["git", "npm", "node", "uv"] + (
-        ["go"] if case in ("harbour", "all") else []
-    ):
+    tools = ["git", "npm", "node", "uv"]
+    if case in ("harbour", "all"):
+        tools.append("go")
+    if case in ("handoff", "all"):
+        tools.append("openssl")
+    for tool in tools:
         if not shutil.which(tool):
             parser.error(f"Install {tool} first.")
     root = Path(tempfile.mkdtemp(prefix="hx-", dir="/tmp"))

@@ -86,6 +86,21 @@ class TrialTests(unittest.TestCase):
         )
         self.assertEqual(self.calls[-1][-1], "stop")
 
+    def test_t07_and_handoff_fetch_only_their_own_fixture(self):
+        for case, fixture, script in [
+            ("t07", "t07-shop", "refund_timeout.py"),
+            ("handoff", "handoff-checks", "export_handoff.py"),
+        ]:
+            with self.subTest(case=case):
+                self.calls.clear()
+                with tempfile.TemporaryDirectory() as folder:
+                    self.root = Path(folder)
+                    self.exercise(case)
+                refs = [a[-1] for a in self.calls if a[:2] == ["git", "fetch"]]
+                self.assertEqual(refs, [trial.REPOS[k][1] for k in ("plane", fixture)])
+                self.assertEqual(Path(self.calls[-2][1]).name, script)
+                self.assertEqual(self.calls[-1][-1], "stop")
+
     def test_order_checks_line_identity_before_recovery(self):
         self.exercise("order")
         self.assertEqual(

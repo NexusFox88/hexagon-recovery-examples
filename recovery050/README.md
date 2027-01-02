@@ -77,7 +77,22 @@ Watch the refund reply after the worker restarts. All three shops show one refun
 
 [The launcher](trial.py) needs Git, Node 24 with npm, Python 3.10+ and uv on Apple silicon or Linux x86-64. Run as a regular user. It downloads pinned source revisions, installs the published SDK in a temporary Python 3.12 environment and starts a private PostgreSQL database and local API. It sets a temporary home, ignores your existing Hexagon connection and stops the services on exit. If shutdown fails, check the printed directory before removing it. The trial uses synthetic data. No provider accounts or keys are needed.
 
-Pass `order`, `agno`, `harbour`, `readback` or `all` after the script name to change the case. Here `all` covers the five Python trial groups. Harbour also runs a Go race test and needs a C compiler and Go with the 1.27.5 toolchain. It uses your normal Go build and module caches. The hosted workflow below includes additional JavaScript projects.
+Pass `t07`, `handoff`, `order`, `agno`, `harbour` or `readback` after the script name to change the case. Use `all` for all seven groups. Both `handoff` and `all` need OpenSSL. Harbour also runs a Go race test and needs a C compiler and Go with the 1.27.5 toolchain. It uses your normal Go build and module caches. The hosted workflow below includes additional JavaScript projects.
+
+### Reproduce one partner report locally
+
+From the repository root, either command sets up and tears down its own
+workspace. Each downloads only the control plane and the matching fixture.
+The handoff case also needs OpenSSL on PATH.
+
+```sh
+python3 recovery050/trial.py t07
+python3 recovery050/trial.py handoff
+```
+
+The [refund trial](refund_timeout.py) prints three separate HTTP deadlines
+and ledger counts. The [export trial](../a2a/export_handoff.py) follows a
+moved CSV and lets a three-second deduplication window expire.
 
 ## Run one case
 

@@ -82,7 +82,9 @@ git -C receipt-checks checkout --detach dbfef6b7d360c0468018bec76f81800d31ab0fe6
 
 ## Did the consumer already take the file?
 
-Run this with the same disposable workspace as above. It uses the
+For a fresh workspace run `python3 recovery050/trial.py handoff` from the
+[repository root](../recovery050/README.md#reproduce-one-partner-report-locally).
+To reuse the disposable workspace above, follow the steps below. It uses the
 [agent-cost-checks](https://github.com/szymonsheng2045/agent-cost-checks/tree/425d59c16a1425622d8097f994c7aed22baa503d)
 loopback HTTPS fixture, its local handoff report, and two Hexagon runs.
 You need OpenSSL on PATH. All files and database rows are synthetic.
